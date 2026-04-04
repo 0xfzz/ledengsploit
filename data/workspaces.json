@@ -1,0 +1,63 @@
+[
+  {
+    "id": "ws_alpha_01",
+    "name": "Tesla Bug Bounty",
+    "pipelines": [
+      {
+        "id": "pipe_recon",
+        "name": "Passive Recon",
+        "nodes": [
+          {
+            "id": "sub_1",
+            "tool": "core.recon.subfinder"
+          }
+        ],
+        "edges": []
+      },
+      {
+        "id": "pipe_utils",
+        "name": "Endpoint Discovery",
+        "nodes": [
+          {
+            "id": "http_1",
+            "tool": "core.utils.httpx"
+          }
+        ],
+        "edges": []
+      },
+      {
+        "id": "pipe_exploit",
+        "name": "Vulnerability Scan",
+        "nodes": [
+          {
+            "id": "nuclei_1",
+            "tool": "core.exploit.nuclei"
+          }
+        ],
+        "edges": []
+      },
+      {
+        "id": "pipe_full_demo",
+        "name": "Full Chain (Recon -> Utils -> Exploit)",
+        "nodes": [
+          {
+            "id": "phase_1",
+            "pipeline_id": "pipe_recon"
+          },
+          {
+            "id": "phase_2",
+            "pipeline_id": "pipe_utils"
+          },
+          {
+            "id": "phase_3",
+            "pipeline_id": "pipe_exploit"
+          }
+        ],
+        "edges": [
+          ["phase_1", "phase_2"],
+          ["phase_2", "phase_3"]
+        ]
+      }
+    ]
+  }
+]
