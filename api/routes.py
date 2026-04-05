@@ -43,12 +43,11 @@ def get_workspace(ws_id: str, storage: WorkspaceStorage = Depends(Provide[Contai
         raise HTTPException(status_code=404, detail="Workspace not found")
     return ws
 
-# Trigger Pipeline execution
-@router.post("/workspaces/{ws_id}/execute/{pipe_id}")
+# Trigger Workspace execution (uses workspace-level edges)
+@router.post("/workspaces/{ws_id}/execute")
 @inject
-async def execute_run(
+async def execute_workspace_run(
     ws_id: str,
-    pipe_id: str,
     initial_data: DataPacket,
     background_tasks: BackgroundTasks,
     storage: WorkspaceStorage = Depends(Provide[Container.workspace_storage]),
@@ -57,18 +56,17 @@ async def execute_run(
     ws = storage.get_by_id(ws_id)
     if not ws:
         raise HTTPException(status_code=404, detail="Workspace not found")
-    
+
     run_id = f"run_{int(time.time())}"
     engine: PipelineEngine = engine_factory(workspace=ws)
-    
+
     # Run in background to be interactive
-    background_tasks.add_task(engine.execute_run, pipe_id, run_id, [initial_data])
-    
+    background_tasks.add_task(engine.execute_workspace, run_id, [initial_data])
+
     return {
         "status": "started",
         "run_id": run_id,
-        "workspace_id": ws_id,
-        "pipeline_id": pipe_id
+        "workspace_id": ws_id
     }
 
 @router.get("/workspaces/{ws_id}/runs/{run_id}/results/{node_id}")

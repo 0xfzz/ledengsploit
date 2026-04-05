@@ -1,5 +1,5 @@
 from typing import List
-from core.models import DataPacket
+from core.models import DataPacket, ParentReference
 from core.tool import BasePipelineTool
 
 class Subfinder(BasePipelineTool):
@@ -20,9 +20,9 @@ class Subfinder(BasePipelineTool):
             print(f"[{run_id}] Subfinder scanning: {domain}")
             # Mock results
             for sub in ["api", "www", "dev"]:
-                results.append(DataPacket(
+                results.append(self.create_result(
+                    parent_packet=packet,
                     types=["subdomain"],
-                    value={"subdomain": f"{sub}.{domain}"},
-                    attribute=packet.attribute.copy()
+                    value={"subdomain": f"{sub}.{domain}"}
                 ))
         return results

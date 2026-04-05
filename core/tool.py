@@ -1,7 +1,7 @@
 from abc import ABC, abstractmethod
-from typing import List, Union
+from typing import List, Union, Dict, Any, Optional
 
-from core.models import DataPacket
+from core.models import DataPacket, ParentReference
 
 
 class BasePipelineTool(ABC):
@@ -43,6 +43,15 @@ class BasePipelineTool(ABC):
     def output_types(self) -> List[str]:
         """List of output types this tool produces."""
         return self._output_types
+
+    def create_result(self, parent_packet: DataPacket, types: List[str], value: Dict[str, Any], filename_results: Optional[str] = None) -> DataPacket:
+        """Helper to build a standardized result packet referencing its parent."""
+        return DataPacket(
+            parent=ParentReference(id=parent_packet.id, filename_results=filename_results),
+            types=types,
+            value=value,
+            attribute=parent_packet.attribute.copy()
+        )
 
     @abstractmethod
     def execute(self, run_id: str, data: Union[DataPacket, List[DataPacket]]) -> List[DataPacket]:

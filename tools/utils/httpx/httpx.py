@@ -1,5 +1,5 @@
 from typing import List
-from core.models import DataPacket
+from core.models import DataPacket, ParentReference
 from core.tool import BasePipelineTool
 
 class Httpx(BasePipelineTool):
@@ -19,9 +19,9 @@ class Httpx(BasePipelineTool):
             subdomain = packet.value.get("subdomain", "unknown")
             print(f"[{run_id}] Httpx probing: {subdomain}")
             # Mock results
-            results.append(DataPacket(
+            results.append(self.create_result(
+                parent_packet=packet,
                 types=["url", "status_code"],
-                value={"status_code": 200, "url": f"https://{subdomain}"},
-                attribute=packet.attribute.copy()
+                value={"status_code": 200, "url": f"https://{subdomain}"}
             ))
         return results
