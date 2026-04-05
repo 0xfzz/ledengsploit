@@ -1,5 +1,5 @@
 from abc import ABC, abstractmethod
-from typing import List, Union, Dict, Any, Optional
+from typing import List, Dict, Any, Optional
 
 from core.models import DataPacket, ParentReference
 
@@ -9,13 +9,13 @@ class BasePipelineTool(ABC):
         self, 
         tool_id: str, 
         description: str, 
-        can_parallel: bool,
+        input_mode: str = "unrolled",
         input_types: List[str] = None,
         output_types: List[str] = None
     ):
         self._tool_id = tool_id
         self._description = description
-        self._can_parallel = can_parallel
+        self._input_mode = input_mode
         self._input_types: List[str] = input_types or []
         self._output_types: List[str] = output_types or []
 
@@ -30,9 +30,9 @@ class BasePipelineTool(ABC):
         return self._description
 
     @property
-    def can_parallel(self) -> bool:
-        """If True, the tool handles multiple inputs in a single execution."""
-        return self._can_parallel
+    def input_mode(self) -> str:
+        """Controls how inputs are prepared before execution."""
+        return self._input_mode
 
     @property
     def input_types(self) -> List[str]:
@@ -54,7 +54,7 @@ class BasePipelineTool(ABC):
         )
 
     @abstractmethod
-    def execute(self, run_id: str, data: Union[DataPacket, List[DataPacket]]) -> List[DataPacket]:
+    def execute(self, run_id: str, data: List[DataPacket]) -> List[DataPacket]:
         """
         Execute the tool.
         Returns a list of DataPackets (each representing found target branches).

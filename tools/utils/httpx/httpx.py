@@ -1,5 +1,5 @@
 from typing import List
-from core.models import DataPacket, ParentReference
+from core.models import DataPacket
 from core.tool import BasePipelineTool
 
 class Httpx(BasePipelineTool):
@@ -7,7 +7,7 @@ class Httpx(BasePipelineTool):
         super().__init__(
             tool_id="core.utils.httpx", 
             description="Fast and multi-purpose HTTP toolkit to probe subdomains.", 
-            can_parallel=True,
+            input_mode="unrolled",
             input_types=["subdomain"],
             output_types=["url", "status_code"]
         )

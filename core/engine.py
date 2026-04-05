@@ -62,6 +62,18 @@ class PipelineEngine:
             terminal_nodes.discard(src_id)
         return list(terminal_nodes)
 
+    def _pipeline_requires_join(self, pipeline: PipelineSchema) -> bool:
+        entry_nodes = self._find_entry_nodes(pipeline)
+        nodes_map = self._build_nodes_map(pipeline)
+        for node_id in entry_nodes:
+            node = nodes_map.get(node_id)
+            if not node:
+                continue
+            tool = self.config.get_tool(node.tool)
+            if tool and tool.input_mode == "merge_inputs":
+                return True
+        return False
+
     def _storage_node_id(self, pipeline_id: str, node_tool: str, phase_num: int, is_final_branch: bool) -> str:
         step = "final" if is_final_branch else "phase"
         phase_str = "999" if is_final_branch else str(phase_num)
@@ -92,6 +104,61 @@ class PipelineEngine:
 
         return phase_map
 
+    def _expand_chunked_packets(self, packets: List[DataPacket]) -> List[DataPacket]:
+        unpacked: List[DataPacket] = []
+        for packet in packets:
+            if not packet.is_chunked:
+                unpacked.append(packet)
+                continue
+
+            for item_value in packet.value:
+                unpacked.append(DataPacket(
+                    id=packet.id,  # Link future children to this chunk explicitly
+                    parent=packet.parent,
+                    types=packet.types,
+                    value=item_value,
+                    attribute=packet.attribute.copy()
+                ))
+        return unpacked
+
+    def _merge_chunked_packets(self, packets: List[DataPacket]) -> List[DataPacket]:
+        if not packets:
+            return []
+
+        merged_values: List[Dict[str, Any]] = []
+        merged_types: List[str] = []
+        merged_attribute: Dict[str, Any] = {}
+        parent_ids = set()
+
+        for packet in packets:
+            if packet.parent:
+                parent_ids.add(packet.parent.id)
+
+            if packet.is_chunked or isinstance(packet.value, list):
+                merged_values.extend(packet.value)
+            else:
+                merged_values.append(packet.value)
+
+            if not merged_types:
+                merged_types = packet.types
+            if not merged_attribute:
+                merged_attribute = packet.attribute.copy()
+
+        parent_ref = None
+        if len(parent_ids) == 1:
+            parent_ref = packets[0].parent
+        elif parent_ids:
+            merged_attribute = merged_attribute.copy()
+            merged_attribute["merged_from"] = sorted(parent_ids)
+
+        return [DataPacket(
+            parent=parent_ref,
+            types=merged_types,
+            is_chunked=True,
+            value=merged_values,
+            attribute=merged_attribute
+        )]
+
     async def _run_tool_node(self, node, run_id: str, packets: List[DataPacket], storage_node_id: str, res_storage: ResultStorage) -> List[DataPacket]:
         print(f"  [>] Processing tool {storage_node_id} with {len(packets)} packets")
 
@@ -101,25 +168,18 @@ class PipelineEngine:
             return []
 
         # Unpack chunks to pass individual items to tools transparently
-        unpacked_packets = []
-        for p in packets:
-            if p.is_chunked:
-                for item_value in p.value:
-                    unpacked_packets.append(DataPacket(
-                        id=p.id, # Link future children to this chunk explicitly
-                        parent=p.parent,
-                        types=p.types,
-                        value=item_value,
-                        attribute=p.attribute.copy()
-                    ))
-            else:
-                unpacked_packets.append(p)
-
-        if tool.can_parallel:
-            results = tool.execute(run_id, unpacked_packets)
+        input_mode = tool.input_mode
+        if input_mode == "merge_inputs":
+            merged_packets = self._merge_chunked_packets(packets)
+            results = tool.execute(run_id, merged_packets) if merged_packets else []
         else:
+            if input_mode == "chunked":
+                unpacked_packets = packets
+            else:
+                unpacked_packets = self._expand_chunked_packets(packets)
+
             loop_tasks = [
-                asyncio.to_thread(tool.execute, f"{run_id}:{storage_node_id}:{i}", p)
+                asyncio.to_thread(tool.execute, f"{run_id}:{storage_node_id}:{i}", [p])
                 for i, p in enumerate(unpacked_packets)
             ]
             batch_results = await asyncio.gather(*loop_tasks)
@@ -178,6 +238,19 @@ class PipelineEngine:
             if t_pipe and t_pipe.type == "pipeline" and len(pipelines_map) > 1:
                 print(f"  [!] Warning: Terminal pipeline {terminal_id} is not a post_processor_pipeline. Did you forget to add a post processor?")
 
+        in_degree: Dict[str, int] = {pid: 0 for pid in pipelines_map.keys()}
+        for src_id, dst_id in self.workspace.edges:
+            if dst_id in in_degree:
+                in_degree[dst_id] += 1
+
+        join_required = {
+            pid: self._pipeline_requires_join(pipe)
+            for pid, pipe in pipelines_map.items()
+        }
+
+        pending_inputs: Dict[str, List[DataPacket]] = {pid: [] for pid in pipelines_map.keys()}
+        received_counts: Dict[str, int] = {pid: 0 for pid in pipelines_map.keys()}
+
         res_storage = self._init_storage(entry_pipelines[0], run_id, None)
         task_queue = deque((pipeline_id, initial_packets) for pipeline_id in entry_pipelines)
         final_results: List[DataPacket] = []
@@ -204,10 +277,20 @@ class PipelineEngine:
                 final_results.extend(results)
 
             for src_id, dst_id in self.workspace.edges:
-                if src_id == pipeline_id:
+                if src_id != pipeline_id:
+                    continue
+
+                if join_required.get(dst_id) and in_degree.get(dst_id, 0) > 1:
+                    pending_inputs[dst_id].extend(results)
+                    received_counts[dst_id] += 1
+                    if received_counts[dst_id] == in_degree[dst_id]:
+                        task_queue.append((dst_id, pending_inputs[dst_id]))
+                        pending_inputs[dst_id] = []
+                else:
                     task_queue.append((dst_id, results))
 
         res_storage.flush()
+        res_storage.update_metadata(status="completed", end_time=time.time())
         print(f"[*] Run {run_id} finished.")
         return final_results
 
@@ -224,6 +307,19 @@ class PipelineEngine:
         nodes_map = self._build_nodes_map(pipeline)
         entry_nodes = self._find_entry_nodes(pipeline)
         terminal_nodes = set(self._find_terminal_nodes(pipeline))
+
+        node_in_degree: Dict[str, int] = {node.id: 0 for node in pipeline.nodes}
+        for src_id, dst_id in pipeline.edges:
+            if dst_id in node_in_degree:
+                node_in_degree[dst_id] += 1
+
+        join_required: Dict[str, bool] = {}
+        for node_id, node in nodes_map.items():
+            tool = self.config.get_tool(node.tool)
+            join_required[node_id] = bool(tool and tool.input_mode == "merge_inputs" and node_in_degree.get(node_id, 0) > 1)
+
+        pending_inputs: Dict[str, List[DataPacket]] = {node_id: [] for node_id in nodes_map.keys()}
+        received_counts: Dict[str, int] = {node_id: 0 for node_id in nodes_map.keys()}
 
         task_queue = deque((node_id, initial_packets) for node_id in entry_nodes)
         final_pipeline_results: List[DataPacket] = []
@@ -246,10 +342,18 @@ class PipelineEngine:
 
             for src_id, dst_id in pipeline.edges:
                 if src_id == node_id:
-                    task_queue.append((dst_id, results))
+                    if join_required.get(dst_id):
+                        pending_inputs[dst_id].extend(results)
+                        received_counts[dst_id] += 1
+                        if received_counts[dst_id] == node_in_degree.get(dst_id, 0):
+                            task_queue.append((dst_id, pending_inputs[dst_id]))
+                            pending_inputs[dst_id] = []
+                    else:
+                        task_queue.append((dst_id, results))
 
         if flush_on_complete:
             res_storage.flush()
+            res_storage.update_metadata(status="completed", end_time=time.time())
             print(f"[*] Run {run_id} finished.")
         
         return final_pipeline_results

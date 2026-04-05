@@ -1,5 +1,5 @@
 from typing import List
-from core.models import DataPacket, ParentReference
+from core.models import DataPacket
 from core.tool import BasePipelineTool
 
 class Subfinder(BasePipelineTool):
@@ -7,7 +7,7 @@ class Subfinder(BasePipelineTool):
         super().__init__(
             tool_id="core.recon.subfinder", 
             description="Finds subdomains for a given domain using passive online sources.", 
-            can_parallel=True,
+            input_mode="unrolled",
             input_types=["domain"],
             output_types=["subdomain"]
         )

@@ -17,7 +17,7 @@ class DataPacket(BaseModel):
 class ToolSchema(BaseModel):
     tool_id: str
     description: str
-    can_parallel: bool 
+    input_mode: str = "unrolled"
     input_types: List[str]
     output_types: List[str]
 
@@ -44,4 +44,5 @@ class RunMetadata(BaseModel):
     pipeline_id: str
     start_time: float
     status: str = "running"
+    end_time: Optional[float] = None
     config: Dict[str, Any] = Field(default_factory=dict)

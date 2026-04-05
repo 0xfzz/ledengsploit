@@ -17,7 +17,7 @@ def get_tools(config: Config = Depends(Provide[Container.config])):
         ToolSchema(
             tool_id=t.tool_id,
             description=t.description,
-            can_parallel=t.can_parallel,
+            input_mode=t.input_mode,
             input_types=t.input_types,
             output_types=t.output_types,
         )

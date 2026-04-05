@@ -1,5 +1,5 @@
 from typing import List, Union
-from core.models import DataPacket, ParentReference
+from core.models import DataPacket
 from core.tool import BasePipelineTool
 
 class JSONFormatter(BasePipelineTool):
@@ -7,7 +7,7 @@ class JSONFormatter(BasePipelineTool):
         super().__init__(
             tool_id="core.postprocess.formatter", 
             description="Format entire toolchain results globally, deduplicate, and emit standard JSON.", 
-            can_parallel=True,
+            input_mode="merge_inputs",
             input_types=["*"],
             output_types=["report"]
         )

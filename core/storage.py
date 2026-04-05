@@ -63,6 +63,28 @@ class ResultStorage:
         with open(meta_file, "w") as f:
             json.dump(metadata.model_dump(), f, indent=2)
 
+    def update_metadata(self, status: str, end_time: Optional[float] = None):
+        meta_file = os.path.join(self.base_path, "run_metadata.json")
+        with self._lock:
+            if os.path.exists(meta_file):
+                with open(meta_file, "r") as f:
+                    data = json.load(f)
+            else:
+                data = {
+                    "run_id": self.run_id,
+                    "workspace_id": self.workspace_id,
+                    "pipeline_id": "",
+                    "start_time": time.time(),
+                    "config": {}
+                }
+
+            data["status"] = status
+            if end_time is not None:
+                data["end_time"] = end_time
+
+            with open(meta_file, "w") as f:
+                json.dump(data, f, indent=2)
+
     def append_results(self, node_id: str, results: List[DataPacket]):
         if node_id not in self.buffer:
             self.buffer[node_id] = []

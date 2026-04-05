@@ -1,5 +1,5 @@
 from typing import List, Union
-from core.models import DataPacket, ParentReference
+from core.models import DataPacket
 from core.tool import BasePipelineTool
 
 class TargetLoader(BasePipelineTool):
@@ -7,7 +7,7 @@ class TargetLoader(BasePipelineTool):
         super().__init__(
             tool_id="core.preprocess.target_loader", 
             description="Process rough user inputs, parse files, and load into DataPackets.", 
-            can_parallel=True,
+            input_mode="unrolled",
             input_types=["raw_input"],
             output_types=["domain", "url", "ip"]
         )
