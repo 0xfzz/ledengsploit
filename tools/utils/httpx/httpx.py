@@ -1,6 +1,7 @@
 from typing import List
 from core.models import DataPacket
 from core.tool import BasePipelineTool
+from core.logger import logger
 
 class Httpx(BasePipelineTool):
     def __init__(self):
@@ -17,7 +18,7 @@ class Httpx(BasePipelineTool):
         results = []
         for packet in data:
             subdomain = packet.value.get("subdomain", "unknown")
-            print(f"[{run_id}] Httpx probing: {subdomain}")
+            logger.tool(run_id, f"Httpx probing: {subdomain}")
             # Mock results
             results.append(self.create_result(
                 parent_packet=packet,

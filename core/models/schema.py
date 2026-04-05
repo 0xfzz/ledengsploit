@@ -1,0 +1,26 @@
+from pydantic import BaseModel, Field
+from typing import Optional, List
+
+class ToolSchema(BaseModel):
+    tool_id: str
+    description: str
+    input_mode: str = "unrolled"
+    input_types: List[str]
+    output_types: List[str]
+
+class PipelineNodeSchema(BaseModel):
+    id: str
+    tool: str
+
+class PipelineSchema(BaseModel):
+    id: str
+    name: str
+    type: str = "pipeline"             # "pipeline", "pre_processor_pipeline", or "post_processor_pipeline"
+    nodes: List[PipelineNodeSchema] = Field(default_factory=list)
+    edges: List[list] = Field(default_factory=list)  # List of [source_node_id, target_node_id]
+
+class WorkspaceSchema(BaseModel):
+    id: str
+    name: str
+    pipelines: List[PipelineSchema] = Field(default_factory=list)
+    edges: List[list] = Field(default_factory=list)  # List of [source_pipeline_id, target_pipeline_id]

@@ -1,6 +1,7 @@
 from typing import List
 from core.models import DataPacket
 from core.tool import BasePipelineTool
+from core.logger import logger
 
 class Subfinder(BasePipelineTool):
     def __init__(self):
@@ -17,7 +18,7 @@ class Subfinder(BasePipelineTool):
         results = []
         for packet in data:
             domain = packet.value.get("domain", "unknown.com")
-            print(f"[{run_id}] Subfinder scanning: {domain}")
+            logger.tool(run_id, f"Subfinder scanning: {domain}")
             # Mock results
             for sub in ["api", "www", "dev"]:
                 results.append(self.create_result(

@@ -8,10 +8,11 @@ from typing import List
 sys.path.append(os.path.dirname(os.path.dirname(__file__)))
 
 from core.config import Config
-from core.engine import PipelineEngine
+from core.orchestrator import PipelineOrchestrator
 from core.models import DataPacket, PipelineNodeSchema, PipelineSchema, WorkspaceSchema
 from core.storage import ResultStorage
 from core.tool import BasePipelineTool
+from core.logger import logger
 
 
 class DedupeChunkTool(BasePipelineTool):
@@ -40,13 +41,12 @@ class DedupeChunkTool(BasePipelineTool):
                 seen.add(key)
                 unique_items.append(item)
 
-            results.append(DataPacket(
-                parent=packet.parent,
-                types=packet.types,
-                is_chunked=True,
-                value=unique_items,
-                attribute=packet.attribute.copy()
-            ))
+            for item in unique_items:
+                results.append(self.create_result(
+                    parent_packet=packet,
+                    types=packet.types,
+                    value=item
+                ))
         return results
 
 
@@ -69,13 +69,12 @@ class RawInputLoader(BasePipelineTool):
             else:
                 raw_list = list(raw)
 
-            results.append(DataPacket(
-                parent=packet.parent,
-                types=["domain"],
-                is_chunked=True,
-                value=[{"domain": item} for item in raw_list],
-                attribute=packet.attribute.copy()
-            ))
+            for item in raw_list:
+                results.append(self.create_result(
+                    parent_packet=packet,
+                    types=["domain"],
+                    value={"domain": item}
+                ))
         return results
 
 
@@ -112,8 +111,17 @@ class SinkTool(BasePipelineTool):
         )
 
     def execute(self, run_id: str, data: List[DataPacket]) -> List[DataPacket]:
-        print(data[0].value)
-        return [DataPacket(types=["report"], value={"total": len(data)})]
+        logger.info(f"Sink received {len(data)} packets.")
+        # Create a report packet referencing the first input packet as parent
+        parent = data[0] if data else None
+        if not parent:
+            return []
+        
+        return [self.create_result(
+            parent_packet=parent,
+            types=["report"],
+            value={"total": len(data)}
+        )]
 
 
 async def main() -> None:
@@ -155,10 +163,10 @@ async def main() -> None:
     tools = [RawInputLoader(), DedupeChunkTool(), NormalTool(), SinkTool()]
     config = Config(tools=tools, min_count_to_be_chunked=2, chunk_size=2)
 
-    engine = PipelineEngine(
+    engine = PipelineOrchestrator(
         workspace=workspace,
         config=config,
-        result_storage_factory=lambda ws_id, run_id: ResultStorage(ws_id, run_id)
+        storage_factory=lambda ws_id, run_id: ResultStorage(ws_id, run_id)
     )
 
     initial_packets = [
@@ -195,7 +203,7 @@ async def main() -> None:
     await engine.execute_workspace(run_id, initial_packets)
 
     results_dir = os.path.join("results", workspace.id, run_id, "nodes")
-    print(f"Run complete. Results in: {results_dir}")
+    logger.success(f"Run complete. Results in: {results_dir}")
 
 
 if __name__ == "__main__":

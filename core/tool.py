@@ -44,7 +44,7 @@ class BasePipelineTool(ABC):
         """List of output types this tool produces."""
         return self._output_types
 
-    def create_result(self, parent_packet: DataPacket, types: List[str], value: Dict[str, Any], filename_results: Optional[str] = None) -> DataPacket:
+    def create_result(self, parent_packet: DataPacket, types: List[str], value: Any, filename_results: Optional[str] = None) -> DataPacket:
         """Helper to build a standardized result packet referencing its parent."""
         return DataPacket(
             parent=ParentReference(id=parent_packet.id, filename_results=filename_results),
