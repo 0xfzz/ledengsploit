@@ -3,7 +3,7 @@ from collections import deque
 from typing import Any, Callable, List, Optional
 from core.config import Config
 from core.models.packet import DataPacket
-from core.models.schema import WorkspaceSchema, PipelineSchema
+from core.models.schema import WorkflowSchema, PipelineSchema
 from core.models.metadata import RunMetadata
 from core.storage import ResultStorage
 from core.logger import logger
@@ -12,28 +12,28 @@ from .state import ReactiveState
 from .runner import NodeTaskRunner
 
 class PipelineOrchestrator:
-    """Main orchestrator for Workspace and Pipeline level execution."""
+    """Main orchestrator for Workflow and Pipeline level execution."""
     
-    def __init__(self, workspace: WorkspaceSchema, config: Config, 
+    def __init__(self, workflow: WorkflowSchema, config: Config, 
                  storage_factory: Callable[[str, str], ResultStorage]):
-        self.workspace = workspace
+        self.workflow = workflow
         self.config = config
         self.storage_factory = storage_factory
 
-    def _init_storage(self, ws_id: str, run_id: str, pipe_id: str, existing: Optional[ResultStorage]) -> ResultStorage:
+    def _init_storage(self, workflow_id: str, run_id: str, pipe_id: str, existing: Optional[ResultStorage]) -> ResultStorage:
         if existing: return existing
-        storage = self.storage_factory(ws_id, run_id)
+        storage = self.storage_factory(workflow_id, run_id)
         storage.write_metadata(RunMetadata(
-            run_id=run_id, workspace_id=ws_id, pipeline_id=pipe_id, start_time=time.time()
+            run_id=run_id, workspace_id=workflow_id, pipeline_id=pipe_id, start_time=time.time()
         ))
         return storage
 
-    async def execute_workspace(self, run_id: str, initial_packets: List[DataPacket]) -> List[DataPacket]:
-        logger.info(f"Starting Workspace Execution: {self.workspace.name} (Run: {run_id})")
+    async def execute_workflow(self, run_id: str, initial_packets: List[DataPacket]) -> List[DataPacket]:
+        logger.info(f"Starting Workflow Execution: {self.workflow.name} (Run: {run_id})")
         
         # Build Navigation & State
-        pipelines = self.workspace.pipelines
-        edges = self.workspace.edges
+        pipelines = self.workflow.pipelines
+        edges = self.workflow.edges
         phase_map = GraphNavigator.compute_phase_map(pipelines, edges)
         state = ReactiveState(pipelines, edges)
         
@@ -43,11 +43,11 @@ class PipelineOrchestrator:
         # Validate Pre-processors
         pre_pipes = [p.id for p in pipelines if p.type == "pre_processor_pipeline" and p.id in entry_pipes]
         if len(pre_pipes) > 1:
-            logger.error(f"Multiple pre-processor pipelines found in workspace {self.workspace.id}")
+            logger.error(f"Multiple pre-processor pipelines found in workflow {self.workflow.id}")
             return []
 
         # Orchestrate Reactive Loop
-        storage = self._init_storage(self.workspace.id, run_id, entry_pipes[0], None)
+        storage = self._init_storage(self.workflow.id, run_id, entry_pipes[0], None)
         queue = deque((pid, initial_packets) for pid in entry_pipes)
         final_results = []
 
@@ -79,7 +79,7 @@ class PipelineOrchestrator:
 
         storage.flush()
         storage.update_metadata(status="completed", end_time=time.time())
-        logger.success(f"Workspace {self.workspace.id} execution complete.")
+        logger.success(f"Workflow {self.workflow.id} execution complete.")
         return final_results
 
     def _pipeline_needs_join(self, pipe: Optional[PipelineSchema]) -> bool:
@@ -96,13 +96,13 @@ class PipelineOrchestrator:
     async def execute_pipeline(self, pipeline_id: str, run_id: str, initial_packets: List[DataPacket], 
                                storage: Optional[ResultStorage] = None, is_final: bool = False, 
                                phase_num: int = 1, flush: bool = True) -> List[DataPacket]:
-        pipe = next((p for p in self.workspace.pipelines if p.id == pipeline_id), None)
+        pipe = next((p for p in self.workflow.pipelines if p.id == pipeline_id), None)
         if not pipe:
             logger.error(f"Pipeline {pipeline_id} not found.")
             return []
 
         logger.info(f"Starting Pipeline: {pipe.name} ({run_id})")
-        storage = self._init_storage(self.workspace.id, run_id, pipeline_id, storage)
+        storage = self._init_storage(self.workflow.id, run_id, pipeline_id, storage)
         
         state = ReactiveState(pipe.nodes, pipe.edges)
         entry_nodes = GraphNavigator.find_entry_points(pipe.nodes, pipe.edges)

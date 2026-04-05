@@ -4,8 +4,8 @@ from typing import List
 from core.config import Config
 from core.container import Container
 from core.engine import PipelineEngine
-from core.models import ToolSchema, WorkspaceSchema, DataPacket
-from core.storage import ResultStorage, WorkspaceStorage
+from core.models import ToolSchema, WorkflowSchema, DataPacket
+from core.storage import ResultStorage, WorkflowStorage
 import time
 
 router = APIRouter()
@@ -24,59 +24,62 @@ def get_tools(config: Config = Depends(Provide[Container.config])):
         for t in config.get_all_tools()
     ]
 
-@router.get("/workspaces", response_model=List[WorkspaceSchema])
+@router.get("/workflows", response_model=List[WorkflowSchema])
 @inject
-def get_workspaces(storage: WorkspaceStorage = Depends(Provide[Container.workspace_storage])):
+def get_workflows(storage: WorkflowStorage = Depends(Provide[Container.workflow_storage])):
     return storage.load_all()
 
-@router.post("/workspaces", response_model=WorkspaceSchema)
+@router.post("/workflows", response_model=WorkflowSchema)
 @inject
-def create_workspace(ws: WorkspaceSchema, storage: WorkspaceStorage = Depends(Provide[Container.workspace_storage])):
-    storage.upsert(ws)
-    return ws
+def create_workflow(wf: WorkflowSchema, storage: WorkflowStorage = Depends(Provide[Container.workflow_storage])):
+    storage.upsert(wf)
+    return wf
 
-@router.get("/workspaces/{ws_id}", response_model=WorkspaceSchema)
+@router.get("/workflows/{wf_id}", response_model=WorkflowSchema)
 @inject
-def get_workspace(ws_id: str, storage: WorkspaceStorage = Depends(Provide[Container.workspace_storage])):
-    ws = storage.get_by_id(ws_id)
-    if not ws:
-        raise HTTPException(status_code=404, detail="Workspace not found")
-    return ws
+def get_workflow(wf_id: str, storage: WorkflowStorage = Depends(Provide[Container.workflow_storage])):
+    wf = storage.get_by_id(wf_id)
+    if not wf:
+        raise HTTPException(status_code=404, detail="Workflow not found")
+    return wf
 
-# Trigger Workspace execution (uses workspace-level edges)
-@router.post("/workspaces/{ws_id}/execute")
+# Trigger Workflow execution
+@router.post("/workflows/{wf_id}/execute")
 @inject
-async def execute_workspace_run(
-    ws_id: str,
-    initial_data: DataPacket,
+async def execute_workflow_run(
+    wf_id: str,
     background_tasks: BackgroundTasks,
-    storage: WorkspaceStorage = Depends(Provide[Container.workspace_storage]),
+    initial_data: DataPacket = None,
+    storage: WorkflowStorage = Depends(Provide[Container.workflow_storage]),
     engine_factory=Depends(Provide[Container.pipeline_engine_factory.provider]),
 ):
-    ws = storage.get_by_id(ws_id)
-    if not ws:
-        raise HTTPException(status_code=404, detail="Workspace not found")
+    wf = storage.get_by_id(wf_id)
+    if not wf:
+        raise HTTPException(status_code=404, detail="Workflow not found")
 
     run_id = f"run_{int(time.time())}"
-    engine: PipelineEngine = engine_factory(workspace=ws)
+    engine: PipelineEngine = engine_factory(workflow=wf)
+
+    # Use default initial data if none provided (e.g. from UI "Run" button)
+    data_to_run = [initial_data] if initial_data else []
 
     # Run in background to be interactive
-    background_tasks.add_task(engine.execute_workspace, run_id, [initial_data])
+    background_tasks.add_task(engine.execute_workflow, run_id, data_to_run)
 
     return {
         "status": "started",
         "run_id": run_id,
-        "workspace_id": ws_id
+        "workflow_id": wf_id
     }
 
-@router.get("/workspaces/{ws_id}/runs/{run_id}/results/{node_id}")
+@router.get("/workflows/{wf_id}/runs/{run_id}/results/{node_id}")
 @inject
 def get_node_results(
-    ws_id: str,
+    wf_id: str,
     run_id: str,
     node_id: str,
     result_storage_factory=Depends(Provide[Container.result_storage_factory.provider]),
 ):
-    res_storage: ResultStorage = result_storage_factory(workspace_id=ws_id, run_id=run_id)
+    res_storage: ResultStorage = result_storage_factory(workflow_id=wf_id, run_id=run_id)
     results = res_storage.get_results(node_id)
     return {"node_id": node_id, "count": len(results), "data": results}

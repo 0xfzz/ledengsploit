@@ -9,7 +9,7 @@ sys.path.append(os.path.dirname(os.path.dirname(__file__)))
 
 from core.config import Config
 from core.orchestrator import PipelineOrchestrator
-from core.models import DataPacket, PipelineNodeSchema, PipelineSchema, WorkspaceSchema
+from core.models import DataPacket, PipelineNodeSchema, PipelineSchema, WorkflowSchema
 from core.storage import ResultStorage
 from core.tool import BasePipelineTool
 from core.logger import logger
@@ -125,9 +125,9 @@ class SinkTool(BasePipelineTool):
 
 
 async def main() -> None:
-    workspace = WorkspaceSchema(
-        id="ws_demo",
-        name="Chunking Demo",
+    workflow = WorkflowSchema(
+        id="wf_demo",
+        name="Chunking Demo Workflow",
         pipelines=[
             PipelineSchema(
                 id="pipe_prep",
@@ -164,7 +164,7 @@ async def main() -> None:
     config = Config(tools=tools, min_count_to_be_chunked=2, chunk_size=2)
 
     engine = PipelineOrchestrator(
-        workspace=workspace,
+        workflow=workflow,
         config=config,
         storage_factory=lambda ws_id, run_id: ResultStorage(ws_id, run_id)
     )
@@ -200,9 +200,9 @@ async def main() -> None:
     ]
 
     run_id = f"run_{int(time.time())}"
-    await engine.execute_workspace(run_id, initial_packets)
+    await engine.execute_workflow(run_id, initial_packets)
 
-    results_dir = os.path.join("results", workspace.id, run_id, "nodes")
+    results_dir = os.path.join("results", workflow.id, run_id, "nodes")
     logger.success(f"Run complete. Results in: {results_dir}")
 
 

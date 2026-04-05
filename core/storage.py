@@ -3,47 +3,47 @@ import os
 import time
 import threading
 from typing import List, Optional, Dict, Any
-from core.models import WorkspaceSchema, DataPacket, RunMetadata
+from core.models import WorkflowSchema, DataPacket, RunMetadata
+import glob
 
 DATA_DIR = "data"
 RESULTS_DIR = "results"
-WORKSPACES_FILE = os.path.join(DATA_DIR, "workspaces.json")
+WORKFLOWS_DIR = os.path.join(DATA_DIR, "workflows")
 
-class WorkspaceStorage:
-    def __init__(self, file_path: str = WORKSPACES_FILE):
-        self.file_path = file_path
-        os.makedirs(DATA_DIR, exist_ok=True)
-        if not os.path.exists(self.file_path):
-            with open(self.file_path, "w") as f:
-                json.dump([], f)
+class WorkflowStorage:
+    def __init__(self, dir_path: str = WORKFLOWS_DIR):
+        self.dir_path = dir_path
+        os.makedirs(self.dir_path, exist_ok=True)
 
-    def load_all(self) -> List[WorkspaceSchema]:
+    def _get_file_path(self, workflow_id: str) -> str:
+        return os.path.join(self.dir_path, f"workflow-{workflow_id}_workflow.json")
+
+    def load_all(self) -> List[WorkflowSchema]:
+        workflows = []
+        pattern = os.path.join(self.dir_path, "workflow-*_workflow.json")
+        for file_path in glob.glob(pattern):
+            try:
+                with open(file_path, "r") as f:
+                    data = json.load(f)
+                    workflows.append(WorkflowSchema(**data))
+            except (json.JSONDecodeError, FileNotFoundError, Exception) as e:
+                print(f"[!] Error loading workflow from {file_path}: {e}")
+        return workflows
+
+    def get_by_id(self, workflow_id: str) -> Optional[WorkflowSchema]:
+        file_path = self._get_file_path(workflow_id)
+        if not os.path.exists(file_path):
+            return None
         try:
-            with open(self.file_path, "r") as f:
-                data = json.load(f)
-                return [WorkspaceSchema(**ws) for ws in data]
-        except (json.JSONDecodeError, FileNotFoundError):
-            return []
+            with open(file_path, "r") as f:
+                return WorkflowSchema(**json.load(f))
+        except Exception:
+            return None
 
-    def get_by_id(self, workspace_id: str) -> Optional[WorkspaceSchema]:
-        for ws in self.load_all():
-            if ws.id == workspace_id:
-                return ws
-        return None
-
-    def upsert(self, workspace: WorkspaceSchema):
-        workspaces = self.load_all()
-        for i, ws in enumerate(workspaces):
-            if ws.id == workspace.id:
-                workspaces[i] = workspace
-                self._save(workspaces)
-                return
-        workspaces.append(workspace)
-        self._save(workspaces)
-
-    def _save(self, workspaces: List[WorkspaceSchema]):
-        with open(self.file_path, "w") as f:
-            json.dump([ws.model_dump() for ws in workspaces], f, indent=2)
+    def upsert(self, workflow: WorkflowSchema):
+        file_path = self._get_file_path(workflow.id)
+        with open(file_path, "w") as f:
+            json.dump(workflow.model_dump(), f, indent=2)
 
 class ResultStorage:
     _lock = threading.Lock() # Class-level lock for file safety

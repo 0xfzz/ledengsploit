@@ -1,4 +1,4 @@
-# 0xPipo
+# 0xPipo (Very Experimental)
 
 An Interactive Pentest Pipeline made for penetration testers to use in their daily pentesting activities.
 

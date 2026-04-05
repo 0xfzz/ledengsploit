@@ -18,8 +18,10 @@ class PipelineSchema(BaseModel):
     type: str = "pipeline"             # "pipeline", "pre_processor_pipeline", or "post_processor_pipeline"
     nodes: List[PipelineNodeSchema] = Field(default_factory=list)
     edges: List[list] = Field(default_factory=list)  # List of [source_node_id, target_node_id]
+    input_types: List[str] = Field(default_factory=list)
+    output_types: List[str] = Field(default_factory=list)
 
-class WorkspaceSchema(BaseModel):
+class WorkflowSchema(BaseModel):
     id: str
     name: str
     pipelines: List[PipelineSchema] = Field(default_factory=list)

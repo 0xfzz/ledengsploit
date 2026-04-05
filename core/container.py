@@ -2,7 +2,7 @@ from dependency_injector import containers, providers
 
 from core.config import Config
 from core.engine import PipelineEngine
-from core.storage import ResultStorage, WorkspaceStorage
+from core.storage import ResultStorage, WorkflowStorage
 
 
 class Container(containers.DeclarativeContainer):
@@ -10,7 +10,7 @@ class Container(containers.DeclarativeContainer):
 
     config = providers.Singleton(Config)
 
-    workspace_storage = providers.Singleton(WorkspaceStorage)
+    workflow_storage = providers.Singleton(WorkflowStorage)
     result_storage_factory = providers.Factory(ResultStorage)
 
     pipeline_engine_factory = providers.Factory(
