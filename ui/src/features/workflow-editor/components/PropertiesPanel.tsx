@@ -1,7 +1,6 @@
 import type { DragEvent } from 'react';
 import type { Node } from 'reactflow';
-import { Settings, ChevronRight, Trash2, Rocket, Plus, Maximize2 } from 'lucide-react';
-import { IconMap } from '../nodes/IconMap';
+import { Settings, Rocket, Maximize2 } from 'lucide-react';
 
 type PropertiesPanelProps = {
   selectedNode: Node | undefined;
@@ -9,9 +8,6 @@ type PropertiesPanelProps = {
   onDrop: (e: DragEvent) => void;
   onRename: (id: string, label: string) => void;
   onDelete: (id: string) => void;
-  onAddToolToPipeline: (pipelineId: string, toolId: string) => void;
-  onRemoveToolFromPipeline: (pipelineId: string, toolInternalId: string) => void;
-  onMoveToolInPipeline: (pipelineId: string, toolInternalId: string, direction: 'up' | 'down') => void;
   onOpenSubFlowEditor: (pipelineId: string) => void;
   onSaveWorkflow: () => void;
 };
@@ -22,9 +18,6 @@ export function PropertiesPanel({
   onDrop,
   onRename,
   onDelete,
-  onAddToolToPipeline,
-  onRemoveToolFromPipeline,
-  onMoveToolInPipeline,
   onOpenSubFlowEditor,
   onSaveWorkflow,
 }: PropertiesPanelProps) {
@@ -148,6 +141,20 @@ export function PropertiesPanel({
           {selectedNode.type === 'pipeline' && (
             <div className="flex flex-col gap-5">
               <div className="flex flex-col gap-2">
+                <label className="text-[0.75rem] font-bold uppercase text-slate-500">Pipeline ID</label>
+                <input
+                  className="w-full rounded-lg border border-slate-200 bg-[#fcfdfe] px-3 py-2.5 text-[0.9rem] text-slate-900"
+                  value={selectedNode.id}
+                  onChange={(e) =>
+                    (selectedNode.data.onUpdateId as ((old: string, next: string) => void) | undefined)?.(
+                      selectedNode.id,
+                      e.target.value,
+                    )
+                  }
+                />
+              </div>
+
+              <div className="flex flex-col gap-2">
                 <label className="text-[0.75rem] font-bold uppercase text-slate-500">Stage Name</label>
                 <input
                   className="w-full rounded-lg border border-slate-200 bg-[#fcfdfe] px-3 py-2.5 text-[0.9rem] text-slate-900"
@@ -156,91 +163,40 @@ export function PropertiesPanel({
                 />
               </div>
 
-              <div className="mt-3 flex flex-col gap-4">
-                <div className="mb-3 flex items-center justify-between">
-                  <div className="m-0 text-[0.65rem] font-extrabold tracking-wider text-slate-400">
-                    PIPELINE SEQUENCE
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      className="flex cursor-pointer items-center gap-1.5 rounded border-0 bg-[#1f6feb] px-2.5 py-1 text-[0.75rem] font-semibold text-white transition-all hover:bg-[#388bfd] hover:translate-y-[-1px]"
-                      title="Open visual sequence editor"
-                      onClick={() => onOpenSubFlowEditor(selectedNode.id)}
-                    >
-                      <Maximize2 size={13} />
-                      <span>Visual Editor</span>
-                    </button>
-                    <button
-                      type="button"
-                      className="flex h-6 w-6 cursor-pointer items-center justify-center rounded-md border-0 bg-slate-100 text-slate-600 transition-all hover:scale-110 hover:bg-slate-200 hover:text-slate-900"
-                      onClick={() => {
-                        const toolId = prompt('Enter tool ID (e.g. recon.subfinder):');
-                        if (toolId) onAddToolToPipeline(selectedNode.id, toolId);
-                      }}
-                    >
-                      <Plus size={14} />
-                    </button>
-                  </div>
-                </div>
-                <div className="relative flex flex-col pl-1">
-                  {(
-                    (selectedNode.data.tools as { id: string; icon: string; label: string }[] | undefined) ||
-                    []
-                  ).map((tool, index, arr) => (
-                    <div key={tool.id} className="flex flex-col items-center">
-                      <div className="flex w-full items-center justify-between rounded-lg border border-slate-700 bg-slate-900 px-4 py-3 shadow-md transition-all hover:translate-y-[-2px] hover:border-sky-400">
-                        <div className="flex items-center gap-3">
-                          <IconMap name={tool.icon} color="#3fb1fe" />
-                          <span
-                            className="text-[0.8rem] font-medium text-slate-50"
-                            style={{ fontFamily: 'var(--font-family-mono-flow)' }}
-                          >
-                            {tool.label}
-                          </span>
-                        </div>
-                        <div className="flex items-center gap-1">
-                          <button
-                            type="button"
-                            className="flex cursor-pointer items-center justify-center rounded border border-white/10 bg-white/5 p-1 text-slate-400 transition-all hover:border-sky-400 hover:bg-white/10 hover:text-sky-400 disabled:cursor-not-allowed disabled:opacity-30"
-                            disabled={index === 0}
-                            onClick={() => onMoveToolInPipeline(selectedNode.id, tool.id, 'up')}
-                          >
-                            <ChevronRight size={14} style={{ transform: 'rotate(-90deg)' }} />
-                          </button>
-                          <button
-                            type="button"
-                            className="flex cursor-pointer items-center justify-center rounded border border-white/10 bg-white/5 p-1 text-slate-400 transition-all hover:border-sky-400 hover:bg-white/10 hover:text-sky-400 disabled:cursor-not-allowed disabled:opacity-30"
-                            disabled={index === arr.length - 1}
-                            onClick={() => onMoveToolInPipeline(selectedNode.id, tool.id, 'down')}
-                          >
-                            <ChevronRight size={14} style={{ transform: 'rotate(90deg)' }} />
-                          </button>
-                          <button
-                            type="button"
-                            className="cursor-pointer rounded p-1 text-slate-400 transition-all hover:bg-red-500/10 hover:text-red-500"
-                            onClick={() => onRemoveToolFromPipeline(selectedNode.id, tool.id)}
-                          >
-                            <Trash2 size={12} />
-                          </button>
-                        </div>
-                      </div>
-                      {index < arr.length - 1 && (
-                        <div className="relative flex h-[50px] w-0.5 justify-center">
-                          <div className="h-full w-0.5 bg-sky-400/40" />
-                          <div className="absolute left-1/2 top-1/2 h-2 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-cyan-400 shadow-[0_0_10px_#3fb1fe]" />
-                        </div>
-                      )}
-                    </div>
-                  ))}
+              <div className="flex flex-col gap-2">
+                <label className="text-[0.75rem] font-bold uppercase text-slate-500">Pipeline Type</label>
+                <select
+                  className="w-full rounded-lg border border-slate-200 bg-[#fcfdfe] px-3 py-2.5 text-[0.9rem] text-slate-900"
+                  value={selectedNode.data.type || 'pipeline'}
+                  onChange={(e) =>
+                    (selectedNode.data.onUpdateType as ((id: string, t: string) => void) | undefined)?.(
+                      selectedNode.id,
+                      e.target.value,
+                    )
+                  }
+                >
+                  <option value="pipeline">Standard Pipeline</option>
+                  <option value="pre_processor_pipeline">Pre-Processor Pipeline</option>
+                  <option value="post_processor_pipeline">Post-Processor Pipeline</option>
+                </select>
+              </div>
 
-                  {(!selectedNode.data.tools || (selectedNode.data.tools as unknown[]).length === 0) && (
-                    <div className="flex flex-col items-center rounded-xl border-2 border-dashed border-slate-200 bg-slate-50 px-5 py-10 text-center text-slate-400">
-                      <Rocket size={24} className="mb-2 opacity-20" />
-                      <p className="m-0 text-[0.8rem] leading-relaxed">Drop tools here from library or sidebar</p>
-                    </div>
-                  )}
+              <div className="mt-6 flex flex-col items-center gap-6 rounded-2xl border-2 border-dashed border-slate-200 bg-slate-50/50 p-10 text-center">
+                <Rocket size={40} className="text-slate-300 opacity-50" />
+                <div className="space-y-2">
+                  <h3 className="m-0 text-sm font-bold text-slate-800">Visual Pipeline Editor</h3>
+                  <p className="m-0 text-xs leading-relaxed text-slate-400">
+                    Tool sequences and data flow are now managed exclusively via the visual sequencer.
+                  </p>
                 </div>
+                <button
+                  type="button"
+                  className="flex w-full cursor-pointer items-center justify-center gap-3 rounded-xl border-0 bg-primary px-6 py-3.5 text-sm font-bold text-white shadow-lg shadow-primary/20 transition-all hover:-translate-y-0.5 hover:bg-primary/90 hover:shadow-xl active:translate-y-0"
+                  onClick={() => onOpenSubFlowEditor(selectedNode.id)}
+                >
+                  <Maximize2 size={18} />
+                  <span>Launch Visual Editor</span>
+                </button>
               </div>
             </div>
           )}

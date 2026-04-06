@@ -1,5 +1,3 @@
-from typing import List, Union
-from core.models import DataPacket
 from core.tool import BasePipelineTool
 
 class JSONFormatter(BasePipelineTool):
@@ -12,10 +10,14 @@ class JSONFormatter(BasePipelineTool):
             output_types=["report"]
         )
 
-    def execute(self, run_id: str, data: List[DataPacket]) -> List[DataPacket]:
-        # Perform global deduplication or formatting
-        # Here we just wrap them into a single report packet to mark the run as completed
-        return [DataPacket(
-            types=["report"],
-            value={"total_findings": len(data), "status": "completed"}
-        )]
+    def run(self):
+        # input_mode="merge_inputs" means get_inputs() returns the entire list of findings
+        all_data = self.get_inputs()
+        
+        # Key-Matches-Type: "report"
+        self.add_result({
+            "report": {
+                "total_findings": len(all_data), 
+                "status": "completed"
+            }
+        })

@@ -1,4 +1,5 @@
 import asyncio
+import copy
 from typing import Any, List
 from core.config import Config
 from core.models.packet import DataPacket
@@ -12,30 +13,53 @@ class NodeTaskRunner:
     @staticmethod
     async def run_node(node: Any, run_id: str, packets: List[DataPacket], storage_id: str, 
                        storage: ResultStorage, config: Config) -> List[DataPacket]:
-        tool = config.get_tool(node.tool)
-        if not tool:
+        original_tool = config.get_tool(node.tool)
+        if not original_tool:
             logger.error(f"Tool {node.tool} not found.")
             return []
 
         logger.tool(storage_id, f"Processing {len(packets)} packets")
         
         # 1. Prepare Inputs
-        if tool.input_mode == "merge_inputs":
+        if original_tool.input_mode == "merge_inputs":
             inputs = PacketManager.merge(packets)
-        elif tool.input_mode == "chunked":
+        elif original_tool.input_mode == "chunked":
             inputs = packets
         else: # unrolled
             inputs = PacketManager.expand(packets)
 
-        # 2. Parallel Execution
+        # 2. Execution logic with Orchestrator Stamping
+        def run_stamped(local_run_id: str, input_packets: List[DataPacket]) -> List[DataPacket]:
+            # Create a thread-local copy of the tool instance to avoid state collision
+            local_tool = copy.copy(original_tool)
+            
+            # Set context & Execute
+            local_tool.set_context(local_run_id, input_packets)
+            local_tool.run()
+            
+            # Identify parent for stamping
+            parent_id = input_packets[0].id if input_packets else None
+            
+            # Orchestrator Stamping: Wrap raw results into DataPackets
+            results = []
+            for res in local_tool.get_results():
+                results.append(DataPacket(
+                    parent_id=parent_id,
+                    types=local_tool.output_types,
+                    value=res,
+                    attribute=input_packets[0].attribute.copy() if input_packets else {}
+                ))
+            return results
+
+        # 3. Parallel Execution
         loop_tasks = [
-            asyncio.to_thread(tool.execute, f"{run_id}:{storage_id}:{i}", [p])
+            asyncio.to_thread(run_stamped, f"{run_id}:{storage_id}:{i}", [p])
             for i, p in enumerate(inputs)
         ]
         batch = await asyncio.gather(*loop_tasks)
         results = [item for sub in batch for item in sub]
 
-        # 3. Post-process (Auto-chunking)
+        # 4. Post-process (Auto-chunking)
         final_results = PacketManager.auto_chunk(results, config)
         storage.append_results(storage_id, final_results)
         return final_results

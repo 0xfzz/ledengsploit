@@ -13,7 +13,7 @@ import ReactFlow, {
 import 'reactflow/dist/style.css';
 import './reactflow-overrides.css';
 import { apiUrl } from '../../lib/api';
-import { defaultEdgeOptions, availableToolsBackup } from './constants';
+import { defaultEdgeOptions } from './constants';
 import {
   catalogForLookup,
   computePipelineIoTypes,
@@ -24,11 +24,19 @@ import {
 import { PipelineNode } from './nodes/PipelineNode';
 import { InputNode } from './nodes/InputNode';
 import { ToolNode } from './nodes/ToolNode';
+import { BridgeNode } from './nodes/BridgeNode';
 import { EditorTopBar } from './components/EditorTopBar';
 import { EditorSidebar } from './components/EditorSidebar';
 import { PropertiesPanel } from './components/PropertiesPanel';
 import { ToastStack, type ToastItem } from './components/ToastStack';
 import { SubFlowModal } from './components/SubFlowModal';
+import { 
+  Database, Plus, Play, Save, ChevronRight, X, Layout, 
+  Settings, Activity, Search, Shield, Zap, Cpu, FileText, 
+  Layers, Terminal, Box, ChevronDown, ChevronUp, GripVertical,
+  FlaskConical, Globe, Info, AlertTriangle, CheckCircle,
+  SearchCode, ShieldCheck, Bug, TerminalSquare, Compass
+} from 'lucide-react';
 
 export default function WorkflowEditorPage() {
   const { workflowId } = useParams();
@@ -149,11 +157,41 @@ export default function WorkflowEditorPage() {
     [setNodes],
   );
 
+  const updatePipelineType = useCallback(
+    (id: string, type: string) => {
+      setNodes((nds) =>
+        nds.map((n) => (n.id === id ? { ...n, data: { ...n.data, type } } : n)),
+      );
+    },
+    [setNodes],
+  );
+
+  const updateNodeId = useCallback(
+    (oldId: string, newId: string) => {
+      if (!newId || newId === oldId) return;
+      setNodes((nds) =>
+        nds.map((n) => (n.id === oldId ? { ...n, id: newId } : n)),
+      );
+      setEdges((eds) =>
+        eds.map((e) => {
+          const next = { ...e };
+          if (e.source === oldId) next.source = newId;
+          if (e.target === oldId) next.target = newId;
+          return next;
+        }),
+      );
+      // Update selected node ID if needed
+      if (selectedNodeId === oldId) setSelectedNodeId(newId);
+    },
+    [setNodes, setEdges, selectedNodeId],
+  );
+
   const nodeTypes = useMemo(
     () => ({
       pipeline: PipelineNode,
       tool: ToolNode,
       input: InputNode,
+      bridge: BridgeNode,
     }),
     [],
   );
@@ -310,6 +348,8 @@ export default function WorkflowEditorPage() {
               tools: toolsForNode,
               onDelete: deleteNode,
               onRename: renameNode,
+              onUpdateType: updatePipelineType,
+              onUpdateId: updateNodeId,
               onInputChange: updateLocalInput,
               onModeChange: updateInputMode,
               onTypeChange: updateInputType,
@@ -367,18 +407,27 @@ export default function WorkflowEditorPage() {
           pNode.data.innerNodes && (pNode.data.innerNodes as unknown[]).length > 0;
 
         const internalTools = hasInnerData
-          ? (pNode.data.innerNodes as Node[]).map((n) => ({
-              id: n.id,
-              tool: n.data.tool_id,
-              position: n.position,
-            }))
+          ? (pNode.data.innerNodes as Node[])
+              .filter((n) => n.type !== 'bridge')
+              .map((n) => ({
+                id: n.id,
+                tool: n.data.tool_id,
+                position: n.position,
+              }))
           : ((pNode.data.tools as { id: string; tool_id: string }[]) || []).map((t) => ({
               id: t.id,
               tool: t.tool_id,
             }));
 
         const internalEdges = hasInnerData
-          ? (pNode.data.innerEdges as Edge[]).map((e) => [e.source, e.target])
+          ? (pNode.data.innerEdges as Edge[])
+              .filter((e) => {
+                const innerNodes = pNode.data.innerNodes as Node[];
+                const source = innerNodes.find((inod) => inod.id === e.source);
+                const target = innerNodes.find((inod) => inod.id === e.target);
+                return source?.type !== 'bridge' && target?.type !== 'bridge';
+              })
+              .map((e) => [e.source, e.target])
           : internalTools
               .slice(0, -1)
               .map((t, i: number) => [t.id, internalTools[i + 1].id]);
@@ -522,157 +571,9 @@ export default function WorkflowEditorPage() {
     event.dataTransfer.dropEffect = 'move';
   }, []);
 
-  const addToolToPipeline = useCallback(
-    (pipelineId: string, toolId: string) => {
-      const tools = availableTools.length > 0 ? availableTools : availableToolsBackup;
-      const tool = tools.find((t) => t.id === toolId || t.id.endsWith(`.${toolId}`));
+  // Tool management (add/remove/move) has been removed from the main editor 
+  // as it is now managed exclusively through the Visual Editor (SubFlowModal).
 
-      if (!tool) {
-        showToast(`Tool "${toolId}" not found.`, 'error');
-        return;
-      }
-
-      setNodes((nds) =>
-        nds.map((n) => {
-          if (n.id === pipelineId) {
-            const newTool = {
-              id: `t_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
-              tool_id: tool.id,
-              label: tool.name,
-              icon: tool.iconName || 'terminal',
-              input_types: tool.input_types || [],
-              output_types: tool.output_types || [],
-            };
-            const updatedTools = [...((n.data.tools as unknown[] | undefined) || []), newTool];
-
-            const updatedInnerNodes = n.data.innerNodes ? [...(n.data.innerNodes as Node[])] : null;
-            const updatedInnerEdges = n.data.innerEdges ? [...(n.data.innerEdges as Edge[])] : null;
-
-            if (updatedInnerNodes) {
-              const newNode: Node = {
-                id: newTool.id,
-                type: 'tool',
-                position: { x: 250, y: updatedInnerNodes.length * 80 + 50 },
-                data: {
-                  tool_id: newTool.tool_id,
-                  label: newTool.label,
-                  icon: newTool.icon,
-                  input_types: newTool.input_types,
-                  output_types: newTool.output_types,
-                  onDelete: (tid: string) =>
-                    setSubNodes((inds) => inds.filter((inod) => inod.id !== tid)),
-                },
-              };
-              updatedInnerNodes.push(newNode);
-
-              if (updatedInnerNodes.length > 1) {
-                const prevNode = updatedInnerNodes[updatedInnerNodes.length - 2];
-                updatedInnerEdges?.push({
-                  id: `se-${prevNode.id}-${newNode.id}`,
-                  source: prevNode.id,
-                  target: newNode.id,
-                  type: 'smoothstep',
-                });
-              }
-            }
-
-            showToast(`Added ${tool.name} to ${n.data.label}`, 'success');
-            return {
-              ...n,
-              data: {
-                ...n.data,
-                tools: updatedTools,
-                innerNodes: updatedInnerNodes,
-                innerEdges: updatedInnerEdges,
-              },
-            };
-          }
-          return n;
-        }),
-      );
-    },
-    [availableTools, setNodes, showToast, setSubNodes],
-  );
-
-  const removeToolFromPipeline = useCallback(
-    (pipelineId: string, toolInternalId: string) => {
-      setNodes((nds) =>
-        nds.map((n) => {
-          if (n.id === pipelineId) {
-            const updatedTools = ((n.data.tools as { id: string }[]) || []).filter(
-              (t) => t.id !== toolInternalId,
-            );
-
-            const updatedInnerNodes = n.data.innerNodes
-              ? (n.data.innerNodes as Node[]).filter((inod) => inod.id !== toolInternalId)
-              : null;
-            const updatedInnerEdges = n.data.innerEdges
-              ? (n.data.innerEdges as Edge[]).filter(
-                  (e) => e.source !== toolInternalId && e.target !== toolInternalId,
-                )
-              : null;
-
-            return {
-              ...n,
-              data: {
-                ...n.data,
-                tools: updatedTools,
-                innerNodes: updatedInnerNodes,
-                innerEdges: updatedInnerEdges,
-              },
-            };
-          }
-          return n;
-        }),
-      );
-    },
-    [setNodes],
-  );
-
-  const moveToolInPipeline = useCallback(
-    (pipelineId: string, toolInternalId: string, direction: 'up' | 'down') => {
-      setNodes((nds) =>
-        nds.map((n) => {
-          if (n.id === pipelineId) {
-            const tools = [...((n.data.tools as unknown[] | undefined) || [])] as {
-              id: string;
-            }[];
-            const index = tools.findIndex((t) => t.id === toolInternalId);
-            if (index === -1) return n;
-
-            const newIndex = direction === 'up' ? index - 1 : index + 1;
-            if (newIndex >= 0 && newIndex < tools.length) {
-              const moved = tools.splice(index, 1)[0];
-              tools.splice(newIndex, 0, moved);
-
-              let updatedInnerNodes = n.data.innerNodes ? [...(n.data.innerNodes as Node[])] : null;
-              if (updatedInnerNodes) {
-                updatedInnerNodes = tools.map((t, idx) => {
-                  const existingNode = updatedInnerNodes?.find((nod) => nod.id === t.id);
-                  return {
-                    ...existingNode!,
-                    position: { x: existingNode?.position.x || 250, y: idx * 80 + 50 },
-                  };
-                });
-              }
-
-              return {
-                ...n,
-                data: {
-                  ...n.data,
-                  tools,
-                  innerNodes: updatedInnerNodes,
-                },
-              };
-            }
-            return n;
-          }
-          return n;
-        }),
-      );
-    },
-    [setNodes],
-  );
 
   const openSubFlowEditor = useCallback(
     (pipelineId: string) => {
@@ -689,10 +590,12 @@ export default function WorkflowEditorPage() {
         input_types?: string[];
         output_types?: string[];
       };
+      
       const toolsList = (pipeline.data.tools as ToolRow[] | undefined) || [];
       const storedInner = pipeline.data.innerNodes as Node[] | undefined;
 
-      const innerNodes: Node[] = storedInner?.length
+      // 1. Prepare base nodes (tools)
+      let innerNodes: Node[] = storedInner?.length
         ? storedInner.map((nn) => {
             const { input_types, output_types } = mergeToolIoFromCatalog(
               catalog,
@@ -720,7 +623,7 @@ export default function WorkflowEditorPage() {
             return {
               id: t.id,
               type: 'tool' as const,
-              position: { x: 100, y: i * 80 + 50 },
+              position: { x: 300, y: i * 100 + 50 },
               data: {
                 ...t,
                 tool_id: t.tool_id,
@@ -733,29 +636,117 @@ export default function WorkflowEditorPage() {
             };
           });
 
-      const innerEdges =
-        (pipeline.data.innerEdges as Edge[] | undefined) ||
-        innerNodes.slice(0, -1).map((nn: Node, i: number) => ({
-          id: `se-${nn.id}-${innerNodes[i + 1]!.id}`,
-          source: nn.id,
-          target: innerNodes[i + 1]!.id,
-          type: 'smoothstep',
-        }));
+      // 2. Identify Bridge Nodes (External I/O)
+      const incomingEdges = edges.filter((e) => e.target === pipelineId);
+      const outgoingEdges = edges.filter((e) => e.source === pipelineId);
 
-      setSubNodes(innerNodes);
-      setSubEdges(innerEdges);
+      const bridgeNodes: Node[] = [];
+      
+      // Input Bridges (from previous stages or global input)
+      incomingEdges.forEach((edge, idx) => {
+        const sourceNode = nodes.find(n => n.id === edge.source);
+        if (sourceNode) {
+          bridgeNodes.push({
+            id: `bridge-in-${sourceNode.id}`,
+            type: 'bridge',
+            position: { x: 50, y: idx * 120 + 50 },
+            dragHandle: '.no-drag', // Disable dragging if desired, or just let them move
+            data: {
+              label: sourceNode.data.label || sourceNode.id,
+              bridgeType: 'input',
+              types: sourceNode.data.output_types || (sourceNode.type === 'input' ? ['raw_input'] : []),
+              isBridge: true
+            },
+            selectable: false,
+            deletable: false,
+          });
+        }
+      });
+
+      // Output Bridges (to next stages)
+      outgoingEdges.forEach((edge, idx) => {
+        const targetNode = nodes.find(n => n.id === edge.target);
+        if (targetNode) {
+          bridgeNodes.push({
+            id: `bridge-out-${targetNode.id}`,
+            type: 'bridge',
+            position: { x: 700, y: idx * 120 + 50 },
+            data: {
+              label: targetNode.data.label || targetNode.id,
+              bridgeType: 'output',
+              types: targetNode.data.input_types || [],
+              isBridge: true
+            },
+            selectable: false,
+            deletable: false,
+          });
+        }
+      });
+
+      const allNodes = [...bridgeNodes, ...innerNodes];
+
+      // 3. Prepare Edges
+      let finalEdges: Edge[] = (pipeline.data.innerEdges as Edge[] | undefined) || [];
+      
+      if (finalEdges.length === 0 && innerNodes.length > 0) {
+        // Create default linear chain
+        innerNodes.forEach((node, i) => {
+          if (i < innerNodes.length - 1) {
+            finalEdges.push({
+              id: `se-${node.id}-${innerNodes[i + 1].id}`,
+              source: node.id,
+              target: innerNodes[i + 1].id,
+              type: 'smoothstep',
+            });
+          }
+        });
+
+        // Auto-connect bridges to the chain if it's the first time
+        const inputBridges = bridgeNodes.filter(n => n.data.bridgeType === 'input');
+        const outputBridges = bridgeNodes.filter(n => n.data.bridgeType === 'output');
+        
+        if (inputBridges.length > 0) {
+           inputBridges.forEach(ib => {
+             finalEdges.push({
+               id: `se-${ib.id}-${innerNodes[0].id}`,
+               source: ib.id,
+               target: innerNodes[0].id,
+               type: 'smoothstep',
+             });
+           });
+        }
+        
+        if (outputBridges.length > 0) {
+           outputBridges.forEach(ob => {
+             finalEdges.push({
+               id: `se-${innerNodes[innerNodes.length - 1].id}-${ob.id}`,
+               source: innerNodes[innerNodes.length - 1].id,
+               target: ob.id,
+               type: 'smoothstep',
+             });
+           });
+        }
+      }
+
+      setSubNodes(allNodes);
+      setSubEdges(finalEdges);
       setActiveSubFlowId(pipelineId);
     },
-    [nodes, availableTools, setSubNodes, setSubEdges],
+    [nodes, edges, availableTools, setSubNodes, setSubEdges],
   );
 
   const saveSubFlow = useCallback(() => {
     if (!activeSubFlowId) return;
 
+    // 1. Validation Logic: Allowed orphan nodes as per user request.
+    
     setNodes((nds) =>
       nds.map((n) => {
         if (n.id === activeSubFlowId) {
-          const tools = [...subNodes]
+          // Filter out bridge nodes for the persistent tool list
+          const persistentNodes = subNodes.filter(sn => !sn.data.isBridge);
+          
+          const tools = [...persistentNodes]
             .sort((a, b) => a.position.y - b.position.y)
             .map((sn) => ({
               id: sn.id,
@@ -764,12 +755,17 @@ export default function WorkflowEditorPage() {
               icon: sn.data.icon,
             }));
 
+          const catalog = catalogForLookup(availableTools);
+          const { input_types, output_types } = computePipelineIoTypes(tools, catalog);
+
           return {
             ...n,
             data: {
               ...n.data,
               tools,
-              innerNodes: subNodes,
+              input_types,
+              output_types,
+              innerNodes: subNodes, 
               innerEdges: subEdges,
             },
           };
@@ -810,16 +806,7 @@ export default function WorkflowEditorPage() {
     };
 
     setNodes((nds) => nds.concat(newStage));
-
-    if (lastStage) {
-      const newEdge: Edge = {
-        id: `e_${lastStage.id}_${newStageId}`,
-        source: lastStage.id,
-        target: newStageId,
-      };
-      setEdges((eds) => addEdge(newEdge, eds));
-    }
-  }, [nodes, setNodes, setEdges, deleteNode, renameNode, localInputs, updateLocalInput]);
+  }, [nodes, setNodes, deleteNode, renameNode, localInputs, updateLocalInput, updatePipelineType, updateNodeId]);
 
   const onDrop = useCallback(
     (event: DragEvent) => {
@@ -831,33 +818,25 @@ export default function WorkflowEditorPage() {
       const extraDataRaw = event.dataTransfer.getData('extraData');
       const extraData = extraDataRaw ? (JSON.parse(extraDataRaw) as Record<string, unknown>) : {};
 
-      const position = reactFlowInstance.screenToFlowPosition({
+      let position = reactFlowInstance.screenToFlowPosition({
         x: event.clientX,
         y: event.clientY,
       });
 
-      const droppedOnNode = reactFlowInstance.getNodes().find((node: Node) => {
-        if (node.type !== 'pipeline') return false;
-        const { x, y } = node.position;
-        const width = 260;
-        const height = 150;
-        return (
-          position.x >= x &&
-          position.x <= x + width &&
-          position.y >= y &&
-          position.y <= y + height
-        );
-      });
+      // Center the node on the cursor based on its estimated/default dimensions
+      if (type === 'stage' || type === 'pipeline') {
+        position.x -= 130; // Half of 260px width
+        position.y -= 60;  // Roughly half of height
+      } else if (type === 'input') {
+        position.x -= 100; // Half of 200px width
+        position.y -= 40;  // Roughly half of height
+      }
+
+      // Tool drop logic simplified to respect visual-only editing
+
 
       if (type === 'tool') {
-        const targetPipelineId = droppedOnNode?.id || selectedNodeId;
-        const targetNode = nodes.find((n) => n.id === targetPipelineId);
-
-        if (targetNode && targetNode.type === 'pipeline') {
-          addToolToPipeline(targetNode.id, label);
-          return;
-        }
-        showToast('Select a pipeline node first to add tools.', 'info');
+        showToast('Please open the Visual Editor to manage tool sequences.', 'info');
         return;
       }
 
@@ -873,6 +852,8 @@ export default function WorkflowEditorPage() {
           tools: [],
           onDelete: deleteNode,
           onRename: renameNode,
+          onUpdateType: updatePipelineType,
+          onUpdateId: updateNodeId,
           onInputChange: updateLocalInput,
           onModeChange: updateInputMode,
           onTypeChange: updateInputType,
@@ -892,7 +873,6 @@ export default function WorkflowEditorPage() {
       renameNode,
       selectedNodeId,
       nodes,
-      addToolToPipeline,
       showToast,
       updateInputMode,
       updateInputType,
@@ -905,17 +885,12 @@ export default function WorkflowEditorPage() {
 
   const onPropertiesDrop = useCallback(
     (e: DragEvent) => {
-      if (selectedNode?.type === 'pipeline') {
-        const label = e.dataTransfer.getData('label');
-        const dragType = e.dataTransfer.getData('application/reactflow');
-        if (dragType === 'tool') {
-          addToolToPipeline(selectedNode.id, label);
-        } else {
-          showToast('Drop tools here to add them to the pipeline sequence.', 'info');
-        }
+      const dragType = e.dataTransfer.getData('application/reactflow');
+      if (dragType === 'tool') {
+        showToast('Tool sequences are now managed exclusively via the Visual Editor.', 'info');
       }
     },
-    [selectedNode, addToolToPipeline, showToast],
+    [showToast],
   );
 
   return (
@@ -942,6 +917,11 @@ export default function WorkflowEditorPage() {
               onDrop={onDrop}
               onDragOver={onDragOver}
               onSelectionChange={onSelectionChange}
+              onNodeDoubleClick={(_e, node) => {
+                if (node.type === 'pipeline') {
+                  openSubFlowEditor(node.id);
+                }
+              }}
               nodeTypes={nodeTypes}
               isValidConnection={isValidConnection}
               defaultEdgeOptions={defaultEdgeOptions}
@@ -960,9 +940,6 @@ export default function WorkflowEditorPage() {
           onDrop={onPropertiesDrop}
           onRename={renameNode}
           onDelete={deleteNode}
-          onAddToolToPipeline={addToolToPipeline}
-          onRemoveToolFromPipeline={removeToolFromPipeline}
-          onMoveToolInPipeline={moveToolInPipeline}
           onOpenSubFlowEditor={openSubFlowEditor}
           onSaveWorkflow={handleSaveWorkflow}
         />

@@ -1,50 +1,78 @@
+import { useMemo } from 'react';
 import type { NodeProps } from 'reactflow';
 import { Handle, Position } from 'reactflow';
 import { Layers } from 'lucide-react';
 
 export function PipelineNode({ data, selected }: NodeProps) {
+  const typeStyle = useMemo(() => {
+    switch (data.type) {
+      case 'pre_processor_pipeline':
+        return {
+          border: selected ? 'border-emerald-500 shadow-md shadow-emerald-500/20' : 'border-emerald-200',
+          icon: 'text-emerald-500',
+          text: selected ? 'text-emerald-600' : 'text-slate-900',
+          badge: 'bg-emerald-50 text-emerald-700'
+        };
+      case 'post_processor_pipeline':
+        return {
+          border: selected ? 'border-indigo-500 shadow-md shadow-indigo-500/20' : 'border-indigo-200',
+          icon: 'text-indigo-500',
+          text: selected ? 'text-indigo-600' : 'text-slate-900',
+          badge: 'bg-indigo-50 text-indigo-700'
+        };
+      default:
+        return {
+          border: selected ? 'border-primary shadow-md shadow-primary/20' : 'border-slate-200',
+          icon: 'text-primary',
+          text: selected ? 'text-primary' : 'text-slate-900',
+          badge: 'bg-slate-100 text-slate-600'
+        };
+    }
+  }, [data.type, selected]);
+
   return (
     <>
       <div
-        className={`w-[260px] rounded-xl border-2 bg-white p-4 shadow-sm transition-[border-color,box-shadow] ${
-          selected ? 'border-primary shadow-md' : 'border-slate-200'
-        }`}
+        className={`w-[260px] rounded-xl border-2 bg-white p-4 shadow-sm transition-all duration-200 ${typeStyle.border}`}
       >
         <div
-          className={`mb-3 flex items-center gap-2.5 text-[0.95rem] font-bold ${
-            selected ? 'text-primary' : 'text-slate-900'
-          }`}
+          className={`mb-3 flex items-center gap-2.5 text-[0.95rem] font-bold ${typeStyle.text}`}
         >
-          <Layers size={14} className="text-primary" />
+          <Layers size={14} className={typeStyle.icon} />
           <span>{String(data.label)}</span>
         </div>
         <div className="flex flex-wrap gap-1.5">
           <div
-            className="max-w-full rounded bg-slate-100 px-2 py-1 text-[0.6rem] font-bold uppercase leading-snug tracking-wide text-slate-600"
+            className={`max-w-full rounded px-2 py-1 text-[0.6rem] font-bold uppercase leading-snug tracking-wide ${typeStyle.badge}`}
             title="Pipeline input / output types (from tools in this stage)"
           >
-            <span className="text-slate-400">in</span>{' '}
+            <span className="opacity-60">in</span>{' '}
             {(data.input_types as string[] | undefined)?.length
               ? (data.input_types as string[]).join(', ')
               : '—'}
-            <span className="mx-1 text-slate-300">→</span>
-            <span className="text-slate-400">out</span>{' '}
+            <span className="mx-1 opacity-40">→</span>
+            <span className="opacity-60">out</span>{' '}
             {(data.output_types as string[] | undefined)?.length
               ? (data.output_types as string[]).join(', ')
               : '—'}
           </div>
         </div>
-        <Handle
-          type="target"
-          position={Position.Left}
-          className={`rf-handle-v2 ${selected ? 'rf-handle-v2-selected' : ''}`}
-        />
-        <Handle
-          type="source"
-          position={Position.Right}
-          className={`rf-handle-v2 ${selected ? 'rf-handle-v2-selected' : ''}`}
-        />
+        {data.type !== 'pre_processor_pipeline' && (
+          <Handle
+            type="target"
+            position={Position.Left}
+            className={`rf-handle-v2 ${selected ? 'rf-handle-v2-selected' : ''}`}
+          />
+        )}
+        {data.type !== 'post_processor_pipeline' && (
+          <Handle
+            type="source"
+            position={Position.Right}
+            className={`rf-handle-v2 ${selected ? 'rf-handle-v2-selected' : ''}`}
+          />
+        )}
       </div>
     </>
   );
 }
+

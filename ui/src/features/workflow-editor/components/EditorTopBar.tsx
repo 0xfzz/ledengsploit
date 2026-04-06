@@ -11,8 +11,9 @@ type EditorTopBarProps = {
 export function EditorTopBar({ workflowName, onSave, onRun, isRunning }: EditorTopBarProps) {
   return (
     <header className="z-[100] flex h-16 shrink-0 items-center gap-8 border-b border-slate-200 bg-white px-6">
-      <div className="flex items-center text-[1.1rem] tracking-tight">
-        <span className="font-extrabold text-black">0xPipo</span>
+      <div className="flex items-center gap-2 text-[1.1rem] tracking-tight">
+        <img src="/logo.png" alt="ledengsploit logo" className="h-8 w-8" />
+        <span className="font-extrabold text-black">ledengsploit</span>
       </div>
       <div className="flex items-center gap-2 text-[0.85rem] text-slate-500">
         <span>Workflows</span>

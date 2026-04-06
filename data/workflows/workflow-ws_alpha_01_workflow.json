@@ -12,7 +12,15 @@
           "tool": "core.preprocess.target_loader"
         }
       ],
-      "edges": []
+      "edges": [],
+      "input_types": [
+        "raw_input"
+      ],
+      "output_types": [
+        "domain",
+        "url",
+        "ip"
+      ]
     },
     {
       "id": "pipe_recon",
@@ -24,7 +32,13 @@
           "tool": "core.recon.subfinder"
         }
       ],
-      "edges": []
+      "edges": [],
+      "input_types": [
+        "domain"
+      ],
+      "output_types": [
+        "subdomain"
+      ]
     },
     {
       "id": "pipe_utils",
@@ -36,7 +50,14 @@
           "tool": "core.utils.httpx"
         }
       ],
-      "edges": []
+      "edges": [],
+      "input_types": [
+        "subdomain"
+      ],
+      "output_types": [
+        "url",
+        "status_code"
+      ]
     },
     {
       "id": "pipe_exploit",
@@ -48,7 +69,14 @@
           "tool": "core.exploit.nuclei"
         }
       ],
-      "edges": []
+      "edges": [],
+      "input_types": [
+        "url"
+      ],
+      "output_types": [
+        "vulnerability",
+        "severity"
+      ]
     },
     {
       "id": "pipe_post",
@@ -60,7 +88,13 @@
           "tool": "core.postprocess.formatter"
         }
       ],
-      "edges": []
+      "edges": [],
+      "input_types": [
+        "*"
+      ],
+      "output_types": [
+        "report"
+      ]
     }
   ],
   "edges": [
