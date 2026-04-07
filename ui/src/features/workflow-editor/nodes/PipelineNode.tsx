@@ -73,25 +73,23 @@ export function PipelineNode({ data, selected }: NodeProps) {
             className={`max-w-full rounded px-2 py-1 text-[0.6rem] font-bold uppercase leading-snug tracking-wide ${typeStyle.badge}`}
             title="Pipeline input / output types (from tools in this stage)"
           >
-            <span className="opacity-60">in</span>{' '}
+            <span className="opacity-60 font-black">IN</span>{' '}
             {(data.input_types as string[] | undefined)?.length
-              ? (data.input_types as string[]).join(', ')
+              ? (data.input_types as string[]).join(', ').toUpperCase()
               : '—'}
-            <span className="mx-1 opacity-40">→</span>
-            <span className="opacity-60">out</span>{' '}
+            <span className="mx-1 opacity-40 font-bold text-slate-300">→</span>
+            <span className="opacity-60 font-black">OUT</span>{' '}
             {(data.output_types as string[] | undefined)?.length
-              ? (data.output_types as string[]).join(', ')
+              ? (data.output_types as string[]).join(', ').toUpperCase()
               : '—'}
           </div>
         </div>
 
-        {data.type !== 'pre_processor_pipeline' && (
-          <Handle
-            type="target"
-            position={Position.Left}
-            className={`rf-handle-v2 ${selected ? 'rf-handle-v2-selected' : ''}`}
-          />
-        )}
+        <Handle
+          type="target"
+          position={Position.Left}
+          className={`rf-handle-v2 ${selected ? 'rf-handle-v2-selected' : ''}`}
+        />
         {data.type !== 'post_processor_pipeline' && (
           <Handle
             type="source"

@@ -1,7 +1,6 @@
 import type { DragEvent } from 'react';
 import { Database, Layers } from 'lucide-react';
-import { stageTypes, availableToolsBackup } from '../constants';
-import { IconMap } from '../nodes/IconMap';
+import { stageTypes } from '../constants';
 
 type EditorSidebarProps = {
   onDragStart: (event: DragEvent, type: string, label: string, extraData?: Record<string, unknown>) => void;
@@ -54,22 +53,6 @@ export function EditorSidebar({ onDragStart, onAddStage }: EditorSidebarProps) {
         </div>
       </div>
 
-      <div className="flex flex-col gap-4">
-        <div className="text-[0.65rem] font-extrabold tracking-wider text-slate-400">TOOLS LIBRARY</div>
-        <div className="flex flex-col gap-2">
-          {availableToolsBackup.map((tool) => (
-            <div
-              key={tool.id}
-              className="flex cursor-grab items-center gap-3 rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-[0.8rem] font-medium transition-all hover:border-primary hover:shadow-sm active:cursor-grabbing"
-              draggable
-              onDragStart={(e) => onDragStart(e, 'tool', tool.id, { iconName: tool.iconName })}
-            >
-              <IconMap name={tool.iconName} />
-              <span>{tool.name}</span>
-            </div>
-          ))}
-        </div>
-      </div>
     </aside>
   );
 }

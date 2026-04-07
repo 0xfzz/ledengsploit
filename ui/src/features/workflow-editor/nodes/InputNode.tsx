@@ -1,41 +1,52 @@
+import { useMemo } from 'react';
 import type { NodeProps } from 'reactflow';
 import { Handle, Position } from 'reactflow';
-import { Database } from 'lucide-react';
+import { Database, FileText, Upload } from 'lucide-react';
 
 export function InputNode({ data, selected }: NodeProps) {
-  const label = String(data.label ?? 'Input');
-  const declared = (data.output_types as string[] | undefined)?.filter(Boolean) ?? [];
-  const outTypes = declared.length > 0 ? declared : ['raw_input'];
+  const label = String(data.label ?? 'Input Source');
+  const mode = (data.mode as 'text' | 'file') || 'text';
+
+  const typeStyle = useMemo(() => ({
+    border: selected ? 'border-primary shadow-md shadow-primary/20' : 'border-slate-200',
+    icon: 'text-primary',
+    text: selected ? 'text-primary' : 'text-slate-900',
+    badge: 'bg-slate-100 text-slate-400'
+  }), [selected]);
 
   return (
-    <div
-      className={`w-[260px] rounded-xl border-2 bg-white p-4 shadow-sm transition-[border-color,box-shadow] ${
-        selected ? 'border-emerald-600 shadow-md' : 'border-slate-200'
-      }`}
-    >
+    <div className="relative">
       <div
-        className={`mb-3 flex items-center gap-2.5 text-[0.95rem] font-bold ${
-          selected ? 'text-emerald-700' : 'text-slate-900'
-        }`}
+        className={`w-[260px] rounded-xl border-2 bg-white p-4 shadow-sm transition-all duration-300 ${typeStyle.border}`}
       >
-        <Database size={14} className="text-emerald-600" />
-        <span>{label}</span>
-      </div>
-      <div className="flex flex-wrap gap-1.5">
-        <div
-          className="max-w-full rounded border border-emerald-100 bg-emerald-50 px-2 py-1 text-[0.6rem] font-bold uppercase leading-snug tracking-wide text-emerald-900"
-          title="Data this source sends into the pipeline"
-        >
-          <span className="text-emerald-600/80">in</span> —{' '}
-          <span className="mx-0.5 text-emerald-200">→</span>{' '}
-          <span className="text-emerald-600/80">out</span> {outTypes.join(', ')}
+        <div className="mb-3 flex items-center justify-between">
+          <div className="flex items-center gap-2.5">
+            <Database size={14} className={typeStyle.icon} />
+            <span className={`truncate max-w-[140px] text-[0.95rem] font-bold ${typeStyle.text}`}>{label}</span>
+          </div>
+          <div className="flex items-center gap-1.5 rounded-md bg-slate-50 px-2 py-1 text-slate-500 border border-slate-100">
+            {mode === 'text' ? <FileText size={10} /> : <Upload size={10} />}
+            <span className="text-[9px] font-black tracking-tight uppercase">{mode === 'text' ? 'Text' : 'File'}</span>
+          </div>
         </div>
+
+        <div className="flex flex-wrap gap-1.5">
+          <div
+            className={`max-w-full rounded px-2 py-1 text-[0.6rem] font-bold uppercase leading-snug tracking-wide ${typeStyle.badge}`}
+          >
+            <span className="opacity-60 font-black">OUT</span>{' '}
+            {(data.output_types as string[] | undefined)?.length
+              ? (data.output_types as string[]).join(', ').toUpperCase()
+              : 'RAW_INPUT'}
+          </div>
+        </div>
+
+        <Handle
+          type="source"
+          position={Position.Right}
+          className={`rf-handle-v2 ${selected ? 'rf-handle-v2-selected' : ''}`}
+        />
       </div>
-      <Handle
-        type="source"
-        position={Position.Right}
-        className={`rf-handle-v2 ${selected ? 'rf-handle-v2-input-selected' : ''}`}
-      />
     </div>
   );
 }

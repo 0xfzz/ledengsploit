@@ -1,0 +1,9 @@
+{
+  "id": "test2",
+  "name": "test2",
+  "raw_input_source": "test2.input.txt",
+  "created_at": 1775578577.658363,
+  "updated_at": 1775578581.4311306,
+  "pipelines": [],
+  "edges": []
+}

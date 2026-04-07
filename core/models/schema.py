@@ -24,5 +24,8 @@ class PipelineSchema(BaseModel):
 class WorkflowSchema(BaseModel):
     id: str
     name: str
+    created_at: Optional[float] = None
+    updated_at: Optional[float] = None
+    raw_input_source: Optional[str] = None
     pipelines: List[PipelineSchema] = Field(default_factory=list)
     edges: List[list] = Field(default_factory=list)  # List of [source_pipeline_id, target_pipeline_id]

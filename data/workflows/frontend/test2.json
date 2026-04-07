@@ -1,0 +1,21 @@
+{
+  "id": "test2",
+  "name": "test2",
+  "created_at": 1775578577.658363,
+  "updated_at": 1775578581.4311306,
+  "raw_input_source": "test2.input.txt",
+  "pipelines": [
+    {
+      "id": "input_fyrbn",
+      "name": "Input",
+      "type": "input_source",
+      "nodes": [],
+      "edges": [],
+      "input_types": [],
+      "output_types": [],
+      "x": 226.0,
+      "y": 347.0
+    }
+  ],
+  "edges": []
+}

@@ -37,8 +37,19 @@ export default function WorkflowEditorPage() {
   const { workflowId } = useParams();
   const reactFlowWrapper = useRef<HTMLDivElement>(null);
 
-  const [nodes, setNodes, onNodesChange] = useNodesState([]);
-  const [edges, setEdges, onEdgesChange] = useEdgesState([]);
+  const [nodes, setNodes, onNodesChangeOriginal] = useNodesState([]);
+  const [edges, setEdges, onEdgesChangeOriginal] = useEdgesState([]);
+
+  const onNodesChange = useCallback((changes: any) => {
+    onNodesChangeOriginal(changes);
+    const hasPositionChange = changes.some((c: any) => c.type === 'position' || c.type === 'dimensions' || c.type === 'remove');
+    if (hasPositionChange) setHasUnsavedChanges(true);
+  }, [onNodesChangeOriginal]);
+
+  const onEdgesChange = useCallback((changes: any) => {
+    onEdgesChangeOriginal(changes);
+    if (changes.some((c: any) => c.type === 'remove')) setHasUnsavedChanges(true);
+  }, [onEdgesChangeOriginal]);
   const [reactFlowInstance, setReactFlowInstance] = useState<{
     screenToFlowPosition: (p: { x: number; y: number }) => { x: number; y: number };
     getNodes: () => Node[];
@@ -47,6 +58,8 @@ export default function WorkflowEditorPage() {
   const [workflowName, setWorkflowName] = useState('New Workflow');
   const [isRunning, setIsRunning] = useState(false);
   const [localInputs, setLocalInputs] = useState<Record<string, string>>({});
+  const [createdAt, setCreatedAt] = useState<number | null>(null);
+  const [updatedAt, setUpdatedAt] = useState<number | null>(null);
   const [inputMetadata, setInputMetadata] = useState<
     Record<string, { mode: 'text' | 'file'; fileName?: string }>
   >({});
@@ -61,6 +74,7 @@ export default function WorkflowEditorPage() {
   const [activeRunId, setActiveRunId] = useState<string | null>(null);
   const [isLogVisible, setIsLogVisible] = useState(false);
   const [nodeStatus, setNodeStatus] = useState<Record<string, 'pending' | 'running' | 'success' | 'error'>>({});
+  const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
 
   useEffect(() => {
     (window as unknown as { triggerFileUpload?: (nodeId: string) => void }).triggerFileUpload = (
@@ -109,15 +123,6 @@ export default function WorkflowEditorPage() {
     setInputMetadata((prev) => ({ ...prev, [id]: { ...prev[id], mode } }));
   }, []);
 
-  const updateInputType = useCallback(
-    (id: string, type: string) => {
-      setNodes((nds) =>
-        nds.map((n) => (n.id === id ? { ...n, data: { ...n.data, output_types: [type] } } : n)),
-      );
-    },
-    [setNodes],
-  );
-
   const showToast = useCallback((message: string, type: 'success' | 'error' | 'info' = 'info') => {
     const id = Math.random().toString(36).slice(2, 11);
     setToasts((prev) => [...prev, { id, message, type }]);
@@ -144,6 +149,7 @@ export default function WorkflowEditorPage() {
         return nds.filter((n) => n.id !== id);
       });
       setEdges((eds) => eds.filter((e) => e.source !== id && e.target !== id));
+      setHasUnsavedChanges(true);
     },
     [setNodes, setEdges],
   );
@@ -153,6 +159,7 @@ export default function WorkflowEditorPage() {
       setNodes((nds) =>
         nds.map((n) => (n.id === id ? { ...n, data: { ...n.data, label: newLabel } } : n)),
       );
+      setHasUnsavedChanges(true);
     },
     [setNodes],
   );
@@ -162,6 +169,7 @@ export default function WorkflowEditorPage() {
       setNodes((nds) =>
         nds.map((n) => (n.id === id ? { ...n, data: { ...n.data, type } } : n)),
       );
+      setHasUnsavedChanges(true);
     },
     [setNodes],
   );
@@ -180,6 +188,7 @@ export default function WorkflowEditorPage() {
           return next;
         }),
       );
+      setHasUnsavedChanges(true);
       // Update selected node ID if needed
       if (selectedNodeId === oldId) setSelectedNodeId(newId);
     },
@@ -248,9 +257,14 @@ export default function WorkflowEditorPage() {
                 inputValue: currentLocalInput,
                 mode: metadata.mode,
                 fileName: metadata.fileName,
-                onModeChange: updateInputMode,
-                onInputChange: updateLocalInput,
-                onTypeChange: updateInputType,
+                onModeChange: (...args: [string, "text" | "file"]) => { 
+                  updateInputMode(...args); 
+                  setHasUnsavedChanges(true); 
+                },
+                onInputChange: (...args: [string, string, string?]) => { 
+                  updateLocalInput(...args); 
+                  setHasUnsavedChanges(true); 
+                },
               },
             };
           }
@@ -303,78 +317,99 @@ export default function WorkflowEditorPage() {
       .then(
         (data: {
           name: string;
-          pipelines: {
-            id: string;
-            name: string;
-            type?: string;
-            nodes: { id: string; tool: string }[];
-            input_types?: string[];
-            output_types?: string[];
-          }[];
+          created_at?: number;
+          updated_at?: number;
+          pipelines: any[];
           edges: string[][];
         }) => {
-        setWorkflowName(data.name);
+          setWorkflowName(data.name);
+          if (data.created_at) setCreatedAt(data.created_at);
+          if (data.updated_at) setUpdatedAt(data.updated_at);
 
-        const initialNodes: Node[] = [];
-        const initialEdges: Edge[] = [];
+          const initialNodes: Node[] = [];
+          const initialEdges: Edge[] = [];
 
-        data.pipelines.forEach((p, pIdx) => {
-          const pNodes = p.nodes || [];
-          const toolsForNode = pNodes.map((t) => ({
-            id: t.id,
-            tool_id: t.tool,
-            label: t.tool.split('.').pop(),
-            icon: t.tool.includes('recon') ? 'search' : 'terminal',
-          }));
+          const catalog = catalogForLookup(availableTools.length > 0 ? availableTools : TOOL_REGISTRY_FALLBACK);
 
-          const computedIo = computePipelineIoTypes(toolsForNode, TOOL_REGISTRY_FALLBACK);
-          const hasComputedIo =
-            computedIo.input_types.length > 0 || computedIo.output_types.length > 0;
-          const inputTypes =
-            toolsForNode.length > 0 && hasComputedIo
-              ? computedIo.input_types
-              : (p.input_types ?? []);
-          const outputTypes =
-            toolsForNode.length > 0 && hasComputedIo
-              ? computedIo.output_types
-              : (p.output_types ?? []);
+          if (data.pipelines) {
+            data.pipelines.forEach((p: any, pIdx: number) => {
+              const isInputSource = p.type === 'input_source';
+              
+              if (isInputSource) {
+                // Create an Input Node
+                initialNodes.push({
+                  id: p.id,
+                  type: 'input',
+                  data: {
+                    label: p.name || 'Input Source',
+                    inputValue: localInputs[p.id] || '',
+                    onInputChange: (...args: [string, string, string?]) => { 
+                      updateLocalInput(...args); 
+                      setHasUnsavedChanges(true); 
+                    },
+                    onModeChange: (...args: [string, "text" | "file"]) => { 
+                      updateInputMode(...args); 
+                      setHasUnsavedChanges(true); 
+                    },
+                    mode: inputMetadata[p.id]?.mode || 'text',
+                    fileName: inputMetadata[p.id]?.fileName,
+                  },
+                  position: { x: p.x || 50, y: p.y || 50 },
+                });
+              } else {
+                // Create a Stage (Pipeline) Node
+                const pNodes = p.nodes || [];
+                const toolsForNode = pNodes.map((t: any) => ({
+                  id: t.id,
+                  tool_id: t.tool,
+                  label: t.tool.split('.').pop(),
+                  icon: t.tool.includes('recon') ? 'search' : 'terminal',
+                }));
 
-          initialNodes.push({
-            id: p.id,
-            type: 'pipeline',
-            data: {
-              label: p.name,
-              type: p.type,
-              tools: toolsForNode,
-              onDelete: deleteNode,
-              onRename: renameNode,
-              onUpdateType: updatePipelineType,
-              onUpdateId: updateNodeId,
-              onInputChange: updateLocalInput,
-              onModeChange: updateInputMode,
-              onTypeChange: updateInputType,
-              inputValue: localInputs[p.id] || '',
-              input_types: inputTypes,
-              output_types: outputTypes,
-            },
-            position: { x: pIdx * 400 + 50, y: 150 },
-          });
-        });
+                const { input_types, output_types } = computePipelineIoTypes(toolsForNode, catalog || TOOL_REGISTRY_FALLBACK);
 
-        data.edges.forEach((e: string[], eIdx: number) => {
-          initialEdges.push({
-            id: `e-wf-${eIdx}`,
-            source: e[0],
-            target: e[1],
-          });
-        });
-        setNodes(initialNodes);
-        setEdges(initialEdges);
+                initialNodes.push({
+                  id: p.id,
+                  type: 'pipeline',
+                  data: {
+                    label: p.name,
+                    type: p.type,
+                    icon: p.type?.includes('pre') ? 'layers' : 'terminal',
+                    tools: toolsForNode,
+                    innerNodes: p.nodes || [],
+                    innerEdges: p.edges || [],
+                    onDelete: deleteNode,
+                    onRename: renameNode,
+                    onUpdateType: updatePipelineType,
+                    onUpdateId: updateNodeId,
+                    onInputChange: updateLocalInput,
+                    inputValue: localInputs[p.id] || '',
+                    input_types: input_types,
+                    output_types: output_types,
+                  },
+                  position: { x: p.x || (pIdx * 400 + 50), y: p.y || 150 },
+                });
+              }
+            });
+          }
+
+          if (data.edges) {
+            data.edges.forEach((e: string[], eIdx: number) => {
+              initialEdges.push({
+                id: `e-wf-${eIdx}`,
+                source: e[0],
+                target: e[1],
+              });
+            });
+          }
+          
+          setNodes(initialNodes);
+          setEdges(initialEdges);
         },
       )
       .catch((err) => console.error('Failed to load workflow:', err));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- load once per workflow id + stable callbacks
-  }, [workflowId, setNodes, setEdges, deleteNode, renameNode]);
+  }, [workflowId, availableTools, setNodes, setEdges, deleteNode, renameNode]);
 
   useEffect(() => {
     fetch(apiUrl('/tools'))
@@ -403,16 +438,18 @@ export default function WorkflowEditorPage() {
     const pipelines = nodes
       .filter((n) => n.type === 'pipeline')
       .map((pNode) => {
+        const rawInnerNodes = (pNode.data.innerNodes as any[]) || [];
+        // React Flow nodes have a .data property; raw backend objects do not.
         const hasInnerData =
-          pNode.data.innerNodes && (pNode.data.innerNodes as unknown[]).length > 0;
+          rawInnerNodes.length > 0 && rawInnerNodes[0]?.data !== undefined;
 
         const internalTools = hasInnerData
-          ? (pNode.data.innerNodes as Node[])
+          ? rawInnerNodes
               .filter((n) => n.type !== 'bridge')
               .map((n) => ({
                 id: n.id,
-                tool: n.data.tool_id,
-                position: n.position,
+                tool: n.data?.tool_id || '',
+                position: n.position || { x: 0, y: 0 },
               }))
           : ((pNode.data.tools as { id: string; tool_id: string }[]) || []).map((t) => ({
               id: t.id,
@@ -440,36 +477,67 @@ export default function WorkflowEditorPage() {
           edges: internalEdges,
           input_types: pNode.data.input_types || [],
           output_types: pNode.data.output_types || [],
+          x: pNode.position.x,
+          y: pNode.position.y
         };
       });
 
+    // 1. Combine all nodes (Pipelines and Inputs) into a single pipelines array for the frontend schema
+    const combinedPipelines = [
+      ...pipelines,
+      ...nodes
+        .filter((n) => n.type === 'input')
+        .map((iNode) => ({
+          id: iNode.id,
+          name: iNode.data.label,
+          type: 'input_source',
+          x: iNode.position.x,
+          y: iNode.position.y,
+          nodes: [],
+        })),
+    ];
+
+    // 2. All edges should be preserved for the frontend
     const workflowEdges = edges.filter(
-      (e) =>
-        nodes.find((n) => n.id === e.source)?.type === 'pipeline' &&
-        nodes.find((n) => n.id === e.target)?.type === 'pipeline',
+      (e) => {
+        const sourceNode = nodes.find((n) => n.id === e.source);
+        const targetNode = nodes.find((n) => n.id === e.target);
+        return sourceNode && targetNode;
+      }
     );
 
     const workflowData = {
       id: workflowId,
       name: workflowName,
-      pipelines,
+      pipelines: combinedPipelines,
       edges: workflowEdges.map((e) => [e.source, e.target]),
     };
 
+    const formData = new FormData();
+    formData.append('workflow', JSON.stringify(workflowData));
+    
+    // 3. Find the first input value to send as separate multipart field for backend optimization
+    const inputNode = nodes.find(n => n.type === 'input');
+    if (inputNode && localInputs[inputNode.id]) {
+      formData.append('input_content', localInputs[inputNode.id]);
+    }
+
     try {
-      const res = await fetch(apiUrl('/workflows'), {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(workflowData),
+      const res = await fetch(apiUrl(`/workflows/${workflowId}`), {
+        method: 'PUT',
+        body: formData,
       });
       if (res.ok) {
+        const savedWf = await res.json();
+        if (savedWf.updated_at) setUpdatedAt(savedWf.updated_at);
         showToast('Workflow saved successfully!', 'success');
+        setHasUnsavedChanges(false);
       }
     } catch (err) {
       console.error('Save failed:', err);
       showToast('Failed to save workflow', 'error');
     }
-  }, [nodes, edges, workflowId, workflowName, showToast]);
+  }, [nodes, edges, workflowId, workflowName, showToast, localInputs]);
 
   const handleRunWorkflow = useCallback(async () => {
     if (!workflowId) return;
@@ -496,7 +564,7 @@ export default function WorkflowEditorPage() {
       const res = await fetch(apiUrl(`/workflows/${workflowId}/execute`), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body.initial_data ?? null),
+        body: 'null',
       });
       if (res.ok) {
         const data = await res.json() as { run_id: string };
@@ -610,6 +678,7 @@ export default function WorkflowEditorPage() {
         return;
       }
       setEdges((eds) => addEdge(params, eds));
+      setHasUnsavedChanges(true);
     },
     [setEdges, isValidConnection, showToast],
   );
@@ -656,9 +725,14 @@ export default function WorkflowEditorPage() {
       const toolsList = (pipeline.data.tools as ToolRow[] | undefined) || [];
       const storedInner = pipeline.data.innerNodes as Node[] | undefined;
 
+      const rawStoredInner = (storedInner || []) as any[];
+      // Raw backend objects ({id, tool, x, y}) do NOT have a .data property.
+      // Only use storedInner if these are proper React Flow nodes.
+      const hasRealInnerNodes = rawStoredInner.length > 0 && rawStoredInner[0]?.data !== undefined;
+
       // 1. Prepare base nodes (tools)
-      let innerNodes: Node[] = storedInner?.length
-        ? storedInner.map((nn) => {
+      let innerNodes: Node[] = hasRealInnerNodes
+        ? rawStoredInner.map((nn: any) => {
             const { input_types, output_types } = mergeToolIoFromCatalog(
               catalog,
               nn.data.tool_id as string | undefined,
@@ -913,20 +987,19 @@ export default function WorkflowEditorPage() {
           icon: extraData.iconName || 'terminal',
           tools: [],
           onDelete: deleteNode,
-          onRename: renameNode,
-          onUpdateType: updatePipelineType,
           onUpdateId: updateNodeId,
           onInputChange: updateLocalInput,
           onModeChange: updateInputMode,
-          onTypeChange: updateInputType,
           inputValue: localInputs[newNodeId] || '',
-          mode: 'text',
+          mode: inputMetadata[newNodeId]?.mode || 'text',
+          fileName: inputMetadata[newNodeId]?.fileName,
           input_types: [],
           output_types: type === 'input' ? ['raw_input'] : [],
         },
       };
 
       setNodes((nds) => nds.concat(newNode));
+      setHasUnsavedChanges(true);
     },
     [
       reactFlowInstance,
@@ -937,9 +1010,9 @@ export default function WorkflowEditorPage() {
       nodes,
       showToast,
       updateInputMode,
-      updateInputType,
       updateLocalInput,
       localInputs,
+      inputMetadata,
     ],
   );
 
@@ -962,6 +1035,7 @@ export default function WorkflowEditorPage() {
         onSave={handleSaveWorkflow}
         onRun={handleRunWorkflow}
         isRunning={isRunning}
+        hasUnsavedChanges={hasUnsavedChanges}
       />
 
       <div className="flex min-h-0 flex-1 overflow-hidden">
@@ -1010,6 +1084,18 @@ export default function WorkflowEditorPage() {
           onDelete={deleteNode}
           onOpenSubFlowEditor={openSubFlowEditor}
           onSaveWorkflow={handleSaveWorkflow}
+          onFetchInput={async (id: string) => {
+            try {
+              const res = await fetch(apiUrl(`/workflows/${workflowId}/input`));
+              const data = (await res.json()) as { content: string };
+              updateLocalInput(id, data.content);
+              showToast('Input targets loaded successfully', 'success');
+            } catch (err) {
+              showToast('Failed to load targets', 'error');
+            }
+          }}
+          createdAt={createdAt}
+          updatedAt={updatedAt}
         />
       </div>
 
@@ -1021,17 +1107,13 @@ export default function WorkflowEditorPage() {
         className="hidden"
         onChange={(e) => {
           const file = e.target.files?.[0];
-          const nodeId = (window as unknown as { activeFileUploadNodeId?: string })
-            .activeFileUploadNodeId;
-          const node = nodes.find((n) => n.id === nodeId);
-          if (file && nodeId && node) {
+          const nodeId = (window as unknown as { activeFileUploadNodeId?: string }).activeFileUploadNodeId;
+          if (file && nodeId) {
             const reader = new FileReader();
-            reader.onload = (res) =>
-              (node.data.onInputChange as (id: string, v: string, fn?: string) => void)?.(
-                nodeId,
-                res.target?.result as string,
-                file.name,
-              );
+            reader.onload = (res) => {
+              updateLocalInput(nodeId, res.target?.result as string, file.name);
+              setHasUnsavedChanges(true);
+            };
             reader.readAsText(file);
           }
         }}
