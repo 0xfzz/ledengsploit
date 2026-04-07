@@ -3,7 +3,7 @@ from typing import Optional, Dict, Any
 
 class RunMetadata(BaseModel):
     run_id: str
-    workspace_id: str
+    workflow_id: str
     pipeline_id: str
     start_time: float
     status: str = "running"

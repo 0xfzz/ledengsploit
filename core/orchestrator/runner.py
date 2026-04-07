@@ -4,7 +4,7 @@ from typing import Any, List
 from core.config import Config
 from core.models.packet import DataPacket
 from core.storage import ResultStorage
-from core.logger import logger
+from core.logger import ExecutionLogger
 from .packet import PacketManager
 
 class NodeTaskRunner:
@@ -12,13 +12,14 @@ class NodeTaskRunner:
     
     @staticmethod
     async def run_node(node: Any, run_id: str, packets: List[DataPacket], storage_id: str, 
-                       storage: ResultStorage, config: Config) -> List[DataPacket]:
+                       storage: ResultStorage, config: Config, pipeline_id: str) -> List[DataPacket]:
+        tool_logger = ExecutionLogger(storage, run_id=run_id, pipeline_id=pipeline_id, tool_id=storage_id)
         original_tool = config.get_tool(node.tool)
         if not original_tool:
-            logger.error(f"Tool {node.tool} not found.")
+            tool_logger.error(f"Tool {node.tool} not found.")
             return []
 
-        logger.tool(storage_id, f"Processing {len(packets)} packets")
+        tool_logger.tool(f"Processing {len(packets)} packets")
         
         # 1. Prepare Inputs
         if original_tool.input_mode == "merge_inputs":

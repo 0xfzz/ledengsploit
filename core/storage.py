@@ -48,15 +48,16 @@ class WorkflowStorage:
 class ResultStorage:
     _lock = threading.Lock() # Class-level lock for file safety
 
-    def __init__(self, workspace_id: str, run_id: str):
-        self.workspace_id = workspace_id
+    def __init__(self, workflow_id: str, run_id: str):
+        self.workflow_id = workflow_id
         self.run_id = run_id
-        self.base_path = os.path.join(RESULTS_DIR, workspace_id, run_id)
+        self.base_path = os.path.join(RESULTS_DIR, workflow_id, run_id)
         self.data_path = os.path.join(self.base_path, "nodes")
         os.makedirs(self.data_path, exist_ok=True)
         
         # In-memory buffer for results (node_id -> list of DataPackets)
         self.buffer: Dict[str, List[DataPacket]] = {}
+        self.log_file = os.path.join(self.base_path, "logs.jsonl")
 
     def write_metadata(self, metadata: RunMetadata):
         meta_file = os.path.join(self.base_path, "run_metadata.json")
@@ -72,7 +73,7 @@ class ResultStorage:
             else:
                 data = {
                     "run_id": self.run_id,
-                    "workspace_id": self.workspace_id,
+                    "workflow_id": self.workflow_id,
                     "pipeline_id": "",
                     "start_time": time.time(),
                     "config": {}
@@ -116,4 +117,52 @@ class ResultStorage:
                 if line.strip():
                     packets.append(DataPacket(**json.loads(line)))
         return packets
+
+    def append_log(self, entry: Dict[str, Any]):
+        """Append a structured log entry to the run's log file."""
+        with self._lock:
+            with open(self.log_file, "a") as f:
+                f.write(json.dumps(entry) + "\n")
+
+    def get_logs(self) -> List[Dict[str, Any]]:
+        """Read all logs from the run's log file."""
+        if not os.path.exists(self.log_file):
+            return []
+        logs = []
+        with open(self.log_file, "r") as f:
+            for line in f:
+                if line.strip():
+                    logs.append(json.loads(line))
+        return logs
+
+    async def follow_logs(self, interval: float = 0.5):
+        """Async generator that yields lines from the log file as they are appended (tail -f style)."""
+        import asyncio
+        if not os.path.exists(self.log_file):
+            # Wait for file to be created
+            while not os.path.exists(self.log_file):
+                await asyncio.sleep(interval)
+
+        with open(self.log_file, "r") as f:
+            while True:
+                line = f.readline()
+                if not line:
+                    # Check if the run is still active (metatada)
+                    meta_file = os.path.join(self.base_path, "run_metadata.json")
+                    if os.path.exists(meta_file):
+                        with open(meta_file, "r") as mf:
+                            meta = json.load(mf)
+                            # If run is completed, stop following since no more logs will come
+                            if meta.get("status") == "completed":
+                                # One last check for remaining lines
+                                last_lines = f.readlines()
+                                for l in last_lines:
+                                    if l.strip(): yield json.loads(l)
+                                break
+                    
+                    await asyncio.sleep(interval)
+                    continue
+                
+                if line.strip():
+                    yield json.loads(line)
 

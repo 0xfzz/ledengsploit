@@ -6,7 +6,7 @@ from core.models.packet import DataPacket
 from core.models.schema import WorkflowSchema, PipelineSchema
 from core.models.metadata import RunMetadata
 from core.storage import ResultStorage
-from core.logger import logger
+from core.logger import ExecutionLogger
 from .navigator import GraphNavigator
 from .state import ReactiveState
 from .runner import NodeTaskRunner
@@ -24,12 +24,14 @@ class PipelineOrchestrator:
         if existing: return existing
         storage = self.storage_factory(workflow_id, run_id)
         storage.write_metadata(RunMetadata(
-            run_id=run_id, workspace_id=workflow_id, pipeline_id=pipe_id, start_time=time.time()
+            run_id=run_id, workflow_id=workflow_id, pipeline_id=pipe_id, start_time=time.time()
         ))
         return storage
 
     async def execute_workflow(self, run_id: str, initial_packets: List[DataPacket]) -> List[DataPacket]:
-        logger.info(f"Starting Workflow Execution: {self.workflow.name} (Run: {run_id})")
+        storage = self._init_storage(self.workflow.id, run_id, "entry", None)
+        wf_logger = ExecutionLogger(storage, run_id=run_id)
+        wf_logger.info(f"Starting Workflow Execution: {self.workflow.name} (Run: {run_id})")
         
         # Build Navigation & State
         pipelines = self.workflow.pipelines
@@ -43,11 +45,10 @@ class PipelineOrchestrator:
         # Validate Pre-processors
         pre_pipes = [p.id for p in pipelines if p.type == "pre_processor_pipeline" and p.id in entry_pipes]
         if len(pre_pipes) > 1:
-            logger.error(f"Multiple pre-processor pipelines found in workflow {self.workflow.id}")
+            wf_logger.error(f"Multiple pre-processor pipelines found in workflow {self.workflow.id}")
             return []
 
         # Orchestrate Reactive Loop
-        storage = self._init_storage(self.workflow.id, run_id, entry_pipes[0], None)
         queue = deque((pid, initial_packets) for pid in entry_pipes)
         final_results = []
 
@@ -79,7 +80,7 @@ class PipelineOrchestrator:
 
         storage.flush()
         storage.update_metadata(status="completed", end_time=time.time())
-        logger.success(f"Workflow {self.workflow.id} execution complete.")
+        wf_logger.success(f"Workflow {self.workflow.id} execution complete.")
         return final_results
 
     def _pipeline_needs_join(self, pipe: Optional[PipelineSchema]) -> bool:
@@ -97,12 +98,14 @@ class PipelineOrchestrator:
                                storage: Optional[ResultStorage] = None, is_final: bool = False, 
                                phase_num: int = 1, flush: bool = True) -> List[DataPacket]:
         pipe = next((p for p in self.workflow.pipelines if p.id == pipeline_id), None)
+        storage = self._init_storage(self.workflow.id, run_id, pipeline_id, storage)
+        pipe_logger = ExecutionLogger(storage, run_id=run_id, pipeline_id=pipeline_id)
+
         if not pipe:
-            logger.error(f"Pipeline {pipeline_id} not found.")
+            pipe_logger.error(f"Pipeline {pipeline_id} not found.")
             return []
 
-        logger.info(f"Starting Pipeline: {pipe.name} ({run_id})")
-        storage = self._init_storage(self.workflow.id, run_id, pipeline_id, storage)
+        pipe_logger.info(f"Starting Pipeline: {pipe.name} ({run_id})")
         
         state = ReactiveState(pipe.nodes, pipe.edges)
         entry_nodes = GraphNavigator.find_entry_points(pipe.nodes, pipe.edges)
@@ -121,7 +124,7 @@ class PipelineOrchestrator:
                 step = "final" if is_final else "phase"
                 storage_id = f"{prefix}-{step}-{pipeline_id}-{node.tool.split('.')[-1]}"
                 
-                results = await NodeTaskRunner.run_node(node, run_id, packets, storage_id, storage, self.config)
+                results = await NodeTaskRunner.run_node(node, run_id, packets, storage_id, storage, self.config, pipeline_id)
             else:
                 results = packets
 
@@ -141,6 +144,6 @@ class PipelineOrchestrator:
         if flush:
             storage.flush()
             storage.update_metadata(status="completed", end_time=time.time())
-            logger.success(f"Pipeline {pipe.name} execution complete.")
+            pipe_logger.success(f"Pipeline {pipe.name} execution complete.")
         
         return results_collector

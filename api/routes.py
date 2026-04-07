@@ -1,12 +1,16 @@
 from dependency_injector.wiring import Provide, inject
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
-from typing import List
+from fastapi.responses import StreamingResponse
+from typing import List, Dict, Any
 from core.config import Config
 from core.container import Container
 from core.engine import PipelineEngine
 from core.models import ToolSchema, WorkflowSchema, DataPacket
 from core.storage import ResultStorage, WorkflowStorage
 import time
+import json
+import asyncio
+import os
 
 router = APIRouter()
 
@@ -83,3 +87,59 @@ def get_node_results(
     res_storage: ResultStorage = result_storage_factory(workflow_id=wf_id, run_id=run_id)
     results = res_storage.get_results(node_id)
     return {"node_id": node_id, "count": len(results), "data": results}
+
+@router.get("/workflows/{wf_id}/runs/{run_id}/logs")
+@inject
+def get_run_logs(
+    wf_id: str,
+    run_id: str,
+    result_storage_factory=Depends(Provide[Container.result_storage_factory.provider]),
+):
+    res_storage: ResultStorage = result_storage_factory(workflow_id=wf_id, run_id=run_id)
+    return res_storage.get_logs()
+
+@router.get("/workflows/{wf_id}/runs/{run_id}/logs/stream")
+@inject
+async def stream_run_logs(
+    wf_id: str,
+    run_id: str,
+    result_storage_factory=Depends(Provide[Container.result_storage_factory.provider]),
+):
+    res_storage: ResultStorage = result_storage_factory(workflow_id=wf_id, run_id=run_id)
+
+    async def _streamer():
+        async for log in res_storage.follow_logs():
+            yield json.dumps(log) + "\n"
+
+    return StreamingResponse(_streamer(), media_type="application/x-ndjson")
+
+@router.get("/workflows/{wf_id}/runs/{run_id}/status")
+@inject
+def get_run_status(
+    wf_id: str,
+    run_id: str,
+    result_storage_factory=Depends(Provide[Container.result_storage_factory.provider]),
+):
+    res_storage: ResultStorage = result_storage_factory(workflow_id=wf_id, run_id=run_id)
+    # Read status from metadata
+    base_path = res_storage.base_path
+    meta_file = os.path.join(base_path, "run_metadata.json")
+    if not os.path.exists(meta_file):
+        raise HTTPException(status_code=404, detail="Run metadata not found")
+        
+    with open(meta_file, "r") as f:
+        meta = json.load(f)
+        
+    # We could also scan node files to see which ones are present
+    nodes_path = res_storage.data_path
+    completed_nodes = []
+    if os.path.exists(nodes_path):
+        for f in os.listdir(nodes_path):
+            if f.endswith(".jsonl"):
+                completed_nodes.append(f.replace(".jsonl", ""))
+
+    return {
+        "run_id": run_id,
+        "status": meta.get("status", "unknown"),
+        "completed_nodes": completed_nodes
+    }

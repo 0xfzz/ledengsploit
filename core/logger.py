@@ -1,10 +1,11 @@
 import sys
-from typing import Any
+import time
+from typing import Any, Dict, Optional
 
 class ExecutionLogger:
-    """Centralized logger for structured terminal feedback during pipeline execution."""
+    """Structured logger for real-time pipeline feedback and persistence."""
     
-    # ANSI Color codes for terminal formatting
+    # ANSI Color codes
     BLUE = "\033[94m"
     GREEN = "\033[92m"
     YELLOW = "\033[93m"
@@ -12,36 +13,57 @@ class ExecutionLogger:
     BOLD = "\033[1m"
     END = "\033[0m"
 
-    @classmethod
-    def info(cls, message: str) -> None:
-        """General information logs."""
-        print(f"{cls.BLUE}[*]{cls.END} {message}")
+    def __init__(self, storage: Any = None, run_id: Optional[str] = None, 
+                 pipeline_id: Optional[str] = None, tool_id: Optional[str] = None):
+        self.storage = storage
+        self.run_id = run_id
+        self.pipeline_id = pipeline_id
+        self.tool_id = tool_id
 
-    @classmethod
-    def tool(cls, node_id: str, message: str) -> None:
-        """Tool processing logs."""
-        print(f"  {cls.YELLOW}[>]{cls.END} {cls.BOLD}{node_id}{cls.END}: {message}")
+    def _get_stamp(self) -> str:
+        parts = []
+        if self.run_id: parts.append(self.run_id)
+        if self.pipeline_id: parts.append(self.pipeline_id)
+        if self.tool_id: parts.append(self.tool_id)
+        return "".join([f"[{p}]" for p in parts])
 
-    @classmethod
-    def error(cls, message: str) -> None:
-        """Error logs."""
-        print(f"{cls.RED}[!] Error:{cls.END} {message}", file=sys.stderr)
+    def _record(self, level: str, message: str):
+        if self.storage:
+            entry = {
+                "timestamp": time.time(),
+                "level": level,
+                "context": {
+                    "run_id": self.run_id,
+                    "pipeline_id": self.pipeline_id,
+                    "tool_id": self.tool_id
+                },
+                "message": message
+            }
+            self.storage.append_log(entry)
 
-    @classmethod
-    def warning(cls, message: str) -> None:
-        """Warning logs."""
-        print(f"{cls.YELLOW}[!] Warning:{cls.END} {message}")
+    def info(self, message: str) -> None:
+        print(f"{self.BLUE}[*]{self.END} {self.BOLD}{self._get_stamp()}{self.END} {message}")
+        self._record("INFO", message)
 
-    @classmethod
-    def success(cls, message: str) -> None:
-        """Success/Completion logs."""
-        print(f"{cls.GREEN}[+]{cls.END} {message}")
+    def tool(self, message: str) -> None:
+        print(f"  {self.YELLOW}[>]{self.END} {self.BOLD}{self._get_stamp()}{self.END}: {message}")
+        self._record("TOOL", message)
 
-    @classmethod
-    def debug(cls, message: str) -> None:
-        """Debug logs (if needed)."""
-        # Could be toggled via config in future
-        print(f"  [DEBUG] {message}")
+    def error(self, message: str) -> None:
+        print(f"{self.RED}[!] {self._get_stamp()} Error:{self.END} {message}", file=sys.stderr)
+        self._record("ERROR", message)
 
-# Singleton instance
-logger = ExecutionLogger
+    def warning(self, message: str) -> None:
+        print(f"{self.YELLOW}[!] {self._get_stamp()} Warning:{self.END} {message}")
+        self._record("WARNING", message)
+
+    def success(self, message: str) -> None:
+        print(f"{self.GREEN}[+]{self.END} {self.BOLD}{self._get_stamp()}{self.END} {message}")
+        self._record("SUCCESS", message)
+
+    def debug(self, message: str) -> None:
+        print(f"  [DEBUG] {self._get_stamp()} {message}")
+        self._record("DEBUG", message)
+
+# Default global logger (no storage)
+logger = ExecutionLogger()

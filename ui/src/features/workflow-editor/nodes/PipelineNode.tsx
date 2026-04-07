@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import type { NodeProps } from 'reactflow';
 import { Handle, Position } from 'reactflow';
-import { Layers } from 'lucide-react';
+import { Layers, Loader2, CheckCircle2, AlertCircle } from 'lucide-react';
 
 export function PipelineNode({ data, selected }: NodeProps) {
   const typeStyle = useMemo(() => {
@@ -30,17 +30,44 @@ export function PipelineNode({ data, selected }: NodeProps) {
     }
   }, [data.type, selected]);
 
+  const statusInfo = useMemo(() => {
+    switch (data.status) {
+      case 'running':
+        return { icon: <Loader2 size={12} className="animate-spin text-white" />, color: 'bg-blue-500', label: 'RUNNING' };
+      case 'success':
+        return { icon: <CheckCircle2 size={12} className="text-white" />, color: 'bg-emerald-500', label: 'SUCCESS' };
+      case 'error':
+        return { icon: <AlertCircle size={12} className="text-white" />, color: 'bg-red-500', label: 'ERROR' };
+      default:
+        return null;
+    }
+  }, [data.status]);
+
   return (
-    <>
+    <div className="relative">
+      {/* Node Content */}
       <div
-        className={`w-[260px] rounded-xl border-2 bg-white p-4 shadow-sm transition-all duration-200 ${typeStyle.border}`}
+        className={`w-[260px] rounded-xl border-2 bg-white p-4 shadow-sm transition-all duration-300 
+          ${typeStyle.border} 
+          ${data.status === 'running' ? 'node-running' : ''} 
+          ${data.status === 'error' ? 'node-error' : ''}
+        `}
       >
-        <div
-          className={`mb-3 flex items-center gap-2.5 text-[0.95rem] font-bold ${typeStyle.text}`}
-        >
-          <Layers size={14} className={typeStyle.icon} />
-          <span>{String(data.label)}</span>
+        <div className="mb-3 flex items-center justify-between">
+          <div className={`flex items-center gap-2.5 text-[0.95rem] font-bold ${typeStyle.text}`}>
+            <Layers size={14} className={typeStyle.icon} />
+            <span>{String(data.label)}</span>
+          </div>
+          
+          {/* Status Badge */}
+          {statusInfo && (
+            <div className={`flex items-center gap-1.5 px-2 py-0.5 rounded-full ${statusInfo.color} text-white shadow-sm`}>
+              {statusInfo.icon}
+              <span className="text-[10px] font-black tracking-tighter">{statusInfo.label}</span>
+            </div>
+          )}
         </div>
+
         <div className="flex flex-wrap gap-1.5">
           <div
             className={`max-w-full rounded px-2 py-1 text-[0.6rem] font-bold uppercase leading-snug tracking-wide ${typeStyle.badge}`}
@@ -57,6 +84,7 @@ export function PipelineNode({ data, selected }: NodeProps) {
               : '—'}
           </div>
         </div>
+
         {data.type !== 'pre_processor_pipeline' && (
           <Handle
             type="target"
@@ -72,7 +100,7 @@ export function PipelineNode({ data, selected }: NodeProps) {
           />
         )}
       </div>
-    </>
+    </div>
   );
 }
 

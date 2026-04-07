@@ -30,13 +30,8 @@ import { EditorSidebar } from './components/EditorSidebar';
 import { PropertiesPanel } from './components/PropertiesPanel';
 import { ToastStack, type ToastItem } from './components/ToastStack';
 import { SubFlowModal } from './components/SubFlowModal';
-import { 
-  Database, Plus, Play, Save, ChevronRight, X, Layout, 
-  Settings, Activity, Search, Shield, Zap, Cpu, FileText, 
-  Layers, Terminal, Box, ChevronDown, ChevronUp, GripVertical,
-  FlaskConical, Globe, Info, AlertTriangle, CheckCircle,
-  SearchCode, ShieldCheck, Bug, TerminalSquare, Compass
-} from 'lucide-react';
+import { LogViewer } from './components/LogViewer';
+
 
 export default function WorkflowEditorPage() {
   const { workflowId } = useParams();
@@ -61,6 +56,11 @@ export default function WorkflowEditorPage() {
   const [activeSubFlowId, setActiveSubFlowId] = useState<string | null>(null);
   const [subNodes, setSubNodes, onSubNodesChange] = useNodesState([]);
   const [subEdges, setSubEdges, onSubEdgesChange] = useEdgesState([]);
+
+  // Execution & Logging State
+  const [activeRunId, setActiveRunId] = useState<string | null>(null);
+  const [isLogVisible, setIsLogVisible] = useState(false);
+  const [nodeStatus, setNodeStatus] = useState<Record<string, 'pending' | 'running' | 'success' | 'error'>>({});
 
   useEffect(() => {
     (window as unknown as { triggerFileUpload?: (nodeId: string) => void }).triggerFileUpload = (
@@ -499,17 +499,79 @@ export default function WorkflowEditorPage() {
         body: JSON.stringify(body.initial_data ?? null),
       });
       if (res.ok) {
-        showToast('Workflow execution started with node targets!', 'success');
+        const data = await res.json() as { run_id: string };
+        setActiveRunId(data.run_id);
+        setIsLogVisible(true);
+        setNodeStatus({});
+        showToast('Workflow execution started!', 'success');
       } else {
         showToast('Failed to start execution', 'error');
+        setIsRunning(false);
       }
     } catch (err) {
       console.error('Run failed:', err);
       showToast('Error triggering workflow run', 'error');
-    } finally {
       setIsRunning(false);
     }
   }, [workflowId, nodes, localInputs, showToast]);
+
+  // Polling for status updates
+  useEffect(() => {
+    if (!activeRunId || !isRunning) return;
+
+    const pollStatus = async () => {
+      try {
+        const res = await fetch(apiUrl(`/workflows/${workflowId}/runs/${activeRunId}/status`));
+        if (!res.ok) return;
+
+        const data = await res.json() as { 
+          status: string; 
+          completed_nodes: string[];
+          running_nodes?: string[];
+          error_nodes?: string[];
+        };
+
+        const newStatus: Record<string, 'pending' | 'running' | 'success' | 'error'> = {};
+        
+        // We need some logic to know which node is doing what.
+        // For now, let's assume the API returns node specific status.
+        // I should probably update the API for more detail, but for now:
+        data.completed_nodes.forEach(nid => {
+          // The nid from completed_nodes might be the storage_id "1-phase-pipe1-subfinder"
+          // We need to map it back to the pipeline node ID "pipe1"
+          const pipeIdMatch = nid.match(/pipe_\d+/);
+          const pipeId = pipeIdMatch ? pipeIdMatch[0] : nid;
+          newStatus[pipeId] = 'success';
+        });
+
+        setNodeStatus(prev => ({ ...prev, ...newStatus }));
+
+        if (data.status === 'completed' || data.status === 'error') {
+          setIsRunning(false);
+          if (data.status === 'error') {
+             showToast('Workflow execution encountered errors', 'error');
+          } else {
+             showToast('Workflow execution finished successfully', 'success');
+          }
+        }
+      } catch (err) {
+        console.error('Status poll failed', err);
+      }
+    };
+
+    const timer = setInterval(pollStatus, 2000);
+    return () => clearInterval(timer);
+  }, [activeRunId, isRunning, workflowId, showToast]);
+
+  // Sync nodeStatus into React Flow nodes
+  useEffect(() => {
+    setNodes(nds => nds.map(n => {
+      if (nodeStatus[n.id] && n.data.status !== nodeStatus[n.id]) {
+        return { ...n, data: { ...n.data, status: nodeStatus[n.id] } };
+      }
+      return n;
+    }));
+  }, [nodeStatus, setNodes]);
 
   const isValidConnection = useCallback((connection: Connection) => {
     const sourceNode = nodes.find((n) => n.id === connection.source);
@@ -905,24 +967,30 @@ export default function WorkflowEditorPage() {
       <div className="flex min-h-0 flex-1 overflow-hidden">
         <EditorSidebar onDragStart={onDragStart} onAddStage={handleAddStage} />
 
-        <main className="relative min-h-0 min-w-0 flex-1 bg-slate-50" ref={reactFlowWrapper}>
+        <main 
+          className={`relative min-h-0 min-w-0 flex-1 bg-slate-50 ${Object.values(nodeStatus).includes('error') ? 'canvas-error' : ''}`} 
+          ref={reactFlowWrapper}
+        >
           <ReactFlowProvider>
             <ReactFlow
               nodes={nodes}
               edges={edges}
-              onNodesChange={onNodesChange}
-              onEdgesChange={onEdgesChange}
-              onConnect={onConnect}
+              onNodesChange={isRunning ? undefined : onNodesChange}
+              onEdgesChange={isRunning ? undefined : onEdgesChange}
+              onConnect={isRunning ? undefined : onConnect}
               onInit={setReactFlowInstance}
-              onDrop={onDrop}
+              onDrop={isRunning ? undefined : onDrop}
               onDragOver={onDragOver}
               onSelectionChange={onSelectionChange}
               onNodeDoubleClick={(_e, node) => {
-                if (node.type === 'pipeline') {
+                if (node.type === 'pipeline' && !isRunning) {
                   openSubFlowEditor(node.id);
                 }
               }}
               nodeTypes={nodeTypes}
+              nodesDraggable={!isRunning}
+              nodesConnectable={!isRunning}
+              elementsSelectable={!isRunning}
               isValidConnection={isValidConnection}
               defaultEdgeOptions={defaultEdgeOptions}
               fitView
@@ -982,6 +1050,16 @@ export default function WorkflowEditorPage() {
         nodeTypes={nodeTypes}
         onClose={() => setActiveSubFlowId(null)}
         onSave={saveSubFlow}
+      />
+
+      <LogViewer
+        workflowId={workflowId || ''}
+        runId={activeRunId}
+        isVisible={isLogVisible}
+        onToggle={() => setIsLogVisible(!isLogVisible)}
+        pipelines={nodes
+          .filter((n) => n.type === 'pipeline')
+          .map((n) => ({ id: n.id, name: n.data.label as string }))}
       />
     </div>
   );
