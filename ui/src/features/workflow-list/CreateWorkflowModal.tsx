@@ -60,7 +60,8 @@ export function CreateWorkflowModal({ open, onClose, onCreated }: CreateWorkflow
       onKeyDown={(e) => e.key === 'Escape' && onClose()}
     >
       <div
-        className="w-full max-w-md rounded-2xl border-2 border-slate-300 bg-white shadow-xl overflow-hidden"
+        className="w-full max-w-md rounded-2xl border-2 bg-white overflow-hidden"
+        style={{ borderColor: 'rgba(9, 105, 218, 0.20)' }}
         role="dialog"
         aria-modal="true"
         aria-labelledby="create-wf-title"

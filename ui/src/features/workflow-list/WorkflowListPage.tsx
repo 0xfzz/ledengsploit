@@ -79,17 +79,11 @@ export default function WorkflowListPage() {
               onClick={() => navigate(`/workflow/${wf.id}`)}
             >
               <div className="mb-6 flex flex-col gap-2">
-                <div className="flex items-center justify-between">
-                  <Badge variant="primary">
-                    Managed Workflow
-                  </Badge>
-                  <ArrowRight size={18} className="translate-x-[-10px] text-slate-300 opacity-0 transition-all group-hover:translate-x-0 group-hover:opacity-100" />
-                </div>
                 <h3 className="m-0 text-xl font-bold text-slate-900 group-hover:text-primary transition-colors">
                   {wf.name}
                 </h3>
               </div>
-              
+
               <p className="m-0 mb-8 flex-1 text-sm leading-relaxed text-slate-500 line-clamp-2">
                 {wf.description || 'No description provided for this operational pipeline.'}
               </p>

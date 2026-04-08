@@ -48,24 +48,27 @@ function ZoomControls() {
   }, [getViewport]);
 
   return (
-    <div className="absolute left-8 top-8 z-10 flex h-10 items-center justify-center gap-0 rounded-xl border-2 border-slate-400 bg-white ring-1 ring-slate-200/50 overflow-hidden">
+    <div
+      className="absolute left-8 top-8 z-10 flex h-9 items-center justify-center gap-0 rounded-xl bg-[var(--color-surface-container-lowest)] overflow-hidden transition-all duration-200"
+      style={{ border: '1.5px solid rgba(9, 105, 218, 0.15)' }}
+    >
       <button
         type="button"
-        className="flex h-full w-10 cursor-pointer items-center justify-center border-0 bg-transparent text-slate-400 hover:bg-slate-50 transition-colors"
+        className="flex h-full w-9 cursor-pointer items-center justify-center border-0 bg-transparent text-slate-400 hover:bg-[var(--color-surface-container)] transition-colors"
         onClick={() => zoomIn()}
       >
-        <span className="text-xl font-bold">+</span>
+        <span className="text-lg font-bold">+</span>
       </button>
-      <div className="h-4 w-[1px] bg-slate-100" />
+      <div className="h-3 w-[1px] bg-slate-100" />
       <button
         type="button"
-        className="flex h-full w-10 cursor-pointer items-center justify-center border-0 bg-transparent text-slate-400 hover:bg-slate-50 transition-colors"
+        className="flex h-full w-9 cursor-pointer items-center justify-center border-0 bg-transparent text-slate-400 hover:bg-[var(--color-surface-container)] transition-colors"
         onClick={() => zoomOut()}
       >
-        <span className="text-xl font-bold">-</span>
+        <span className="text-lg font-bold">-</span>
       </button>
-      <div className="h-4 w-[1px] bg-slate-100" />
-      <div className="flex w-16 items-center justify-center text-xs font-black text-slate-400">
+      <div className="h-3 w-[1px] bg-slate-100" />
+      <div className="flex w-14 items-center justify-center text-[10px] font-bold text-slate-400">
         {zoom}%
       </div>
     </div>
@@ -540,7 +543,7 @@ function WorkflowEditor() {
     <div className="flex h-screen flex-col overflow-hidden bg-white">
       <TopBar
         centerContent={
-          <nav className="flex items-center gap-4 text-sm font-semibold">
+          <nav className="flex items-center gap-5 text-sm font-semibold">
             <Button
               variant="outline"
               size="sm"
@@ -550,14 +553,14 @@ function WorkflowEditor() {
               Back
             </Button>
             
-            <div className="flex items-center gap-2.5 text-slate-400">
+            <div className="flex items-center gap-2 text-slate-400">
               <span className="hover:text-slate-600 cursor-pointer transition-colors" onClick={() => navigate('/')}>Workflows</span>
               <ChevronRight size={14} className="opacity-40" />
               <span className="text-slate-900">{workflowName}</span>
             </div>
             
             {hasUnsavedChanges && (
-              <Badge variant="warning" className="ml-4 border border-amber-100 flex items-center gap-2">
+              <Badge variant="warning" className="border border-amber-100 flex items-center gap-2">
                 <span className="h-1.5 w-1.5 rounded-full bg-amber-500 animate-pulse" />
                 Unsaved Changes
               </Badge>
@@ -567,7 +570,7 @@ function WorkflowEditor() {
         actionsContent={
           <div className="flex items-center gap-3">
             <Button
-              variant="ghost"
+              variant="outline"
               onClick={handleSaveWorkflow}
             >
               Save Workflow

@@ -7,20 +7,19 @@ interface BadgeProps extends React.HTMLAttributes<HTMLDivElement> {
 }
 
 export function Badge({ children, variant = 'slate', className = '', ...props }: BadgeProps) {
-  const baseStyles = 'inline-flex items-center justify-center rounded-full px-2 py-0.5 text-xs font-bold leading-none uppercase';
-  
+  const baseStyles =
+    'inline-flex items-center justify-center rounded-md px-2 py-0.5 text-[10px] font-semibold leading-none uppercase';
+
   const variants = {
-    slate: 'bg-slate-100 text-slate-600',
-    primary: 'bg-primary/10 text-primary',
-    success: 'bg-green-100 text-green-700',
-    warning: 'bg-amber-100 text-amber-700',
-    error: 'bg-red-100 text-red-700',
+    slate: 'bg-[var(--color-surface-container)] text-slate-500',
+    primary: 'bg-[rgba(9,105,218,0.08)] text-[var(--color-primary)]',
+    success: 'bg-[rgba(26,127,55,0.08)] text-[var(--color-success)]',
+    warning: 'bg-[rgba(180,83,9,0.08)] text-[var(--color-warning)]',
+    error: 'bg-[rgba(207,54,54,0.08)] text-[var(--color-error)]',
   };
 
-  const currentVariant = variants[variant];
-
   return (
-    <div className={`${baseStyles} ${currentVariant} ${className}`} {...props}>
+    <div className={`${baseStyles} ${variants[variant]} ${className}`} {...props}>
       {children}
     </div>
   );

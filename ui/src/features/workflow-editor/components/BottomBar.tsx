@@ -15,7 +15,7 @@ export function BottomBar({
   workflowName 
 }: BottomBarProps) {
   return (
-    <footer className="flex h-8 shrink-0 items-center justify-between border-t border-slate-800 bg-slate-900 px-3 z-[60] select-none shadow-[0_-1px_3px_rgba(0,0,0,0.3)]">
+    <footer className="flex h-8 shrink-0 items-center justify-between border-t border-slate-800 bg-slate-900 px-3 z-[60] select-none">
       {/* Left: Interactive Controls */}
       <div className="flex h-full items-center">
         <button

@@ -234,7 +234,7 @@ export const LogViewer: React.FC<LogViewerProps> = ({
           )}
 
           {/* Terminal Area */}
-          <div ref={terminalRef} className="flex-1 log-terminal custom-scrollbar">
+          <div ref={terminalRef} className="flex-1 log-terminal custom-scrollbar font-grotesk">
             {filteredLogs.length === 0 ? (
               <div className="flex flex-col items-center justify-center h-full text-slate-500 gap-2">
                 <Terminal className="w-8 h-8 opacity-20" />

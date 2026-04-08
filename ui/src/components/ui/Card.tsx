@@ -4,12 +4,22 @@ interface CardProps extends React.HTMLAttributes<HTMLDivElement> {
   hoverable?: boolean;
 }
 
-export function Card({ children, hoverable = false, className = '', ...props }: CardProps) {
-  const baseStyles = 'rounded-2xl border-2 border-slate-300 bg-white transition-all';
-  const hoverStyles = hoverable ? 'hover:border-primary/50 hover:bg-slate-50/30 cursor-pointer' : '';
+export function Card({ children, hoverable = false, className = '', style, ...props }: CardProps) {
+  const baseStyles =
+    'rounded-2xl bg-[var(--color-surface-container-lowest)] transition-all duration-200';
+  const hoverStyles = hoverable
+    ? 'cursor-pointer hover:translate-y-[-2px]'
+    : '';
 
   return (
-    <div className={`${baseStyles} ${hoverStyles} ${className}`} {...props}>
+    <div
+      className={`${baseStyles} ${hoverStyles} ${className}`}
+      style={{
+        border: '1.5px solid rgba(9, 105, 218, 0.12)',
+        ...style,
+      }}
+      {...props}
+    >
       {children}
     </div>
   );

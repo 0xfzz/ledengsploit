@@ -126,8 +126,14 @@ export function SubFlowModal({
 
   return (
     <div className="overlay-fade-in fixed inset-0 z-[1000] flex items-center justify-center bg-slate-950/70 p-10 backdrop-blur-md">
-      <div className="flex h-[85vh] w-[95vw] max-w-[1600px] flex-col overflow-hidden rounded-xl border-2 border-slate-300 bg-white ring-1 ring-slate-300">
-        <header className="flex h-[72px] shrink-0 items-center justify-between border-b border-slate-200 bg-white px-8">
+      <div
+        className="flex h-[85vh] w-[95vw] max-w-[1600px] flex-col overflow-hidden rounded-xl bg-[var(--color-surface-container-lowest)]"
+        style={{ border: '1.5px solid rgba(9, 105, 218, 0.20)' }}
+      >
+        <header
+          className="flex h-[72px] shrink-0 items-center justify-between px-8"
+          style={{ background: 'var(--color-surface-container-lowest)', borderBottom: '1px solid rgba(194,198,214,0.18)' }}
+        >
           <div className="flex items-center gap-6">
             <Button
               variant="ghost"
@@ -139,10 +145,10 @@ export function SubFlowModal({
             </Button>
             <div className="flex flex-col">
               <div className="flex items-center gap-2">
-                <Badge variant="primary">Sequencer</Badge>
-                <h2 className="text-xl font-bold text-slate-900">{pipelineName}</h2>
+                <Badge variant="primary">SEQUENCER</Badge>
+                <h2 className="text-xl font-bold text-slate-900 tracking-tight">{pipelineName}</h2>
               </div>
-              <p className="text-xs font-bold text-slate-400 uppercase">Pipeline Orchestration Editor</p>
+              <p className="text-[10px] font-bold text-slate-400 uppercase mt-0.5">Pipeline Orchestration Editor</p>
             </div>
           </div>
 
@@ -164,8 +170,11 @@ export function SubFlowModal({
         </header>
 
         <div className="flex min-h-0 flex-1">
-          <aside className="flex w-[240px] flex-col border-r border-slate-200 bg-white">
-            <div className="p-5 overflow-hidden">
+          <aside
+            className="flex w-[260px] flex-col"
+            style={{ background: 'var(--color-surface-container-low)', borderRight: '1px solid rgba(194,198,214,0.15)' }}
+          >
+            <div className="p-6 overflow-hidden">
               <SearchBar
                 placeholder="Search tools..."
                 value={searchQuery}
@@ -176,8 +185,8 @@ export function SubFlowModal({
             <div className="flex-1 overflow-y-auto px-4 space-y-4 mt-4">
               {Object.entries(groupedTools).map(([category, catTools]) => {
                 return (
-                  <div key={category} className="space-y-2">
-                    <div className="text-xs font-bold uppercase text-[#94a3b8]">
+                  <div key={category} className="space-y-3">
+                    <div className="text-[10px] font-bold uppercase tracking-widest text-slate-400">
                       {category}
                     </div>
 
@@ -187,10 +196,14 @@ export function SubFlowModal({
                           key={tool.id}
                           draggable
                           onDragStart={(e) => onDragStart(e, tool)}
-                          className="group flex cursor-grab active:cursor-grabbing items-center gap-4 px-2 py-1.5 hover:bg-slate-100/50 rounded-md transition-colors"
+                          className="group flex cursor-grab active:cursor-grabbing items-center gap-3 px-3 py-2 hover:bg-[var(--color-surface-container)] rounded-lg transition-all duration-200"
                         >
-                          <Zap size={14} strokeWidth={2} className="text-[#94a3b8]" />
-                          <span className="text-sm font-bold uppercase text-[#64748b] transition-colors group-hover:text-blue-600 truncate">{tool.name}</span>
+                          <div className="flex h-6 w-6 items-center justify-center rounded-md bg-[rgba(9,105,218,0.06)] group-hover:bg-white transition-colors shadow-sm ring-1 ring-slate-100 group-hover:ring-slate-200">
+                            <Zap size={12} strokeWidth={1.5} className="text-slate-400 group-hover:text-[var(--color-primary)]" />
+                          </div>
+                          <span className="text-[11px] font-bold uppercase text-slate-500 tracking-wide transition-colors group-hover:text-slate-900 truncate">
+                            {tool.name}
+                          </span>
                         </div>
                       ))}
                     </div>
@@ -198,7 +211,6 @@ export function SubFlowModal({
                 );
               })}
             </div>
-
           </aside>
 
           <div className="relative min-h-0 min-w-0 flex-1 bg-[#f4f6f8]">
@@ -233,7 +245,7 @@ export function SubFlowModal({
 
                   // * wildcard allows anything
                   if (sourceTypes.includes('*') || targetTypes.includes('*')) return true;
-                  
+
                   const sTypes = sourceTypes.map(t => t.toLowerCase());
                   const tTypes = targetTypes.map(t => t.toLowerCase());
 
@@ -245,10 +257,11 @@ export function SubFlowModal({
                 onDragOver={onDragOver}
                 onDrop={onDrop}
                 fitView
+                fitViewOptions={{ padding: 0.1 }}
                 minZoom={0.2}
                 zoomOnDoubleClick={false}
               >
-                <Background color="#cbd5e1" gap={20} variant={BackgroundVariant.Dots} />
+                <Background color="#cbd5e1" gap={30} variant={BackgroundVariant.Dots} className="opacity-20" />
                 <Controls />
               </ReactFlow>
             </ReactFlowProvider>

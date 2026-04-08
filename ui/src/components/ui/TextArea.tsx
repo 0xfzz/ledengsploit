@@ -4,14 +4,31 @@ interface TextAreaProps extends React.TextareaHTMLAttributes<HTMLTextAreaElement
   error?: boolean;
 }
 
-export function TextArea({ error = false, className = '', ...props }: TextAreaProps) {
-  const baseStyles = 'w-full rounded-xl border-2 bg-white px-4 py-2.5 text-xs font-medium text-slate-700 transition-all outline-none resize-none leading-relaxed';
-  const defaultStyles = 'border-slate-300 focus:border-primary/50 placeholder:text-slate-300';
-  const errorStyles = 'border-red-400 focus:border-red-500 bg-red-50/10 placeholder:text-red-300';
+export function TextArea({ error = false, className = '', style, ...props }: TextAreaProps) {
+  const baseStyles =
+    'w-full bg-[var(--color-surface-container-lowest)] px-4 py-3 text-xs font-medium text-[var(--color-on-surface)] outline-none transition-all duration-150 rounded-md resize-none placeholder:text-slate-400';
 
   return (
     <textarea
-      className={`${baseStyles} ${error ? errorStyles : defaultStyles} ${className}`}
+      className={`${baseStyles} ${className}`}
+      style={{
+        border: error
+          ? '1.5px solid rgba(207, 54, 54, 0.4)'
+          : '1.5px solid rgba(194, 198, 214, 0.4)',
+        ...style,
+      }}
+      onFocus={(e) => {
+        e.currentTarget.style.borderColor = error ? '#cf3636' : '#0969da';
+        e.currentTarget.style.borderWidth = '2px';
+        props.onFocus?.(e);
+      }}
+      onBlur={(e) => {
+        e.currentTarget.style.borderColor = error
+          ? 'rgba(207, 54, 54, 0.4)'
+          : 'rgba(194, 198, 214, 0.4)';
+        e.currentTarget.style.borderWidth = '1.5px';
+        props.onBlur?.(e);
+      }}
       {...props}
     />
   );
