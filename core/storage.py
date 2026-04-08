@@ -149,6 +149,7 @@ class WorkflowStorage:
         
         # Determine timestamps
         backend_path = self._get_backend_path(workflow.id)
+        frontend_path = self._get_frontend_path(workflow.id)
         existing_created_at = None
         if os.path.exists(backend_path):
             try:
@@ -168,6 +169,7 @@ class WorkflowStorage:
         backend_data = {
             "id": workflow.id,
             "name": workflow.name,
+            "description": workflow.description,
             "raw_input_source": raw_input_file,
             "created_at": workflow.created_at,
             "updated_at": workflow.updated_at,
@@ -191,7 +193,6 @@ class WorkflowStorage:
                 p.pop("input_types", None)
                 p.pop("output_types", None)
         
-        frontend_path = self._get_frontend_path(workflow.id)
         with open(frontend_path, "w") as f:
             json.dump(frontend_data, f, indent=2)
 

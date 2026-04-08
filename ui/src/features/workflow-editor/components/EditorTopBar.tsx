@@ -1,10 +1,10 @@
-import { ChevronRight, Activity, Rocket } from 'lucide-react';
-import { IconMap } from '../nodes/IconMap';
+import { ChevronRight, Activity, Play, ArrowLeft } from 'lucide-react';
 
 type EditorTopBarProps = {
   workflowName: string;
   onSave: () => void;
   onRun: () => void;
+  onBack: () => void;
   isRunning: boolean;
   hasUnsavedChanges?: boolean;
 };
@@ -13,57 +13,68 @@ export function EditorTopBar({
   workflowName, 
   onSave, 
   onRun, 
+  onBack,
   isRunning,
   hasUnsavedChanges = false 
 }: EditorTopBarProps) {
   return (
-    <header className="z-[100] flex h-16 shrink-0 items-center justify-between border-b border-slate-200 bg-white px-6">
-      <div className="flex items-center gap-8">
-        <div className="flex items-center gap-2 text-[1.1rem] tracking-tight">
-          <img src="/logo.png" alt="ledengsploit logo" className="h-8 w-8" />
-          <span className="font-extrabold text-black">ledengsploit</span>
+    <header className="z-[100] flex h-16 shrink-0 items-center justify-between border-b-2 border-slate-300 bg-white px-8">
+      <div className="flex items-center gap-12">
+        <div className="flex items-center gap-3">
+          <img src="/logo.png" alt="ledengsploit logo" className="h-9 w-9 object-contain" />
+          <div className="flex flex-col">
+            <span className="text-base font-extrabold text-primary lowercase">ledengsploit</span>
+            <span className="text-xs font-bold text-slate-400 lowercase">orchestrate operations</span>
+          </div>
         </div>
-        <div className="flex items-center gap-2 text-[0.85rem] text-slate-500">
-          <span>Workflows</span>
-          <ChevronRight size={14} />
-          <span className="font-semibold text-slate-900">{workflowName}</span>
-        </div>
+
+        <nav className="flex items-center gap-4 text-sm font-semibold">
+          <button
+            onClick={onBack}
+            className="flex cursor-pointer items-center gap-2 rounded-lg border-2 border-slate-300 bg-white px-3 py-1.5 text-xs font-bold uppercase text-slate-500 transition-all hover:border-slate-400 hover:text-slate-800"
+          >
+            <ArrowLeft size={14} />
+            Back
+          </button>
+          
+          <div className="flex items-center gap-2.5 text-slate-400">
+            <span className="hover:text-slate-600 cursor-pointer transition-colors" onClick={onBack}>Workflows</span>
+            <ChevronRight size={14} className="opacity-40" />
+            <span className="text-slate-900">{workflowName}</span>
+          </div>
+          
+          {hasUnsavedChanges && (
+            <div className="ml-4 flex items-center gap-2 rounded-full bg-amber-50 px-3 py-1 text-xs font-bold uppercase text-amber-600 border border-amber-100">
+              <span className="h-1.5 w-1.5 rounded-full bg-amber-500 animate-pulse" />
+              Unsaved Changes
+            </div>
+          )}
+        </nav>
       </div>
 
       <div className="flex items-center gap-6">
-        {hasUnsavedChanges && (
-          <div className="flex items-center gap-2 animate-pulse">
-            <div className="h-2 w-2 rounded-full bg-amber-500" />
-            <span className="text-[0.75rem] font-medium uppercase tracking-wider text-amber-600">
-              Unsaved Changes
-            </span>
-          </div>
-        )}
-        
         <div className="flex items-center gap-3">
           <button
             type="button"
-            className="cursor-pointer rounded-lg border border-slate-200 bg-white px-4 py-2 text-[0.85rem] font-medium text-slate-700 transition-all hover:bg-slate-50 hover:text-slate-900 active:scale-95"
+            className="cursor-pointer border-0 bg-transparent px-4 py-2 text-sm font-bold text-primary transition-all hover:bg-primary/5 rounded-lg active:scale-95"
             onClick={onSave}
           >
             Save Workflow
           </button>
+          
           <button
             type="button"
-            className="flex cursor-pointer items-center gap-2 rounded-lg border-0 bg-primary px-5 py-2.5 text-[0.85rem] font-semibold text-white transition-all hover:bg-primary-hover active:scale-95 disabled:opacity-70"
+            className="flex cursor-pointer items-center gap-2.5 rounded-lg border-2 border-primary/60 bg-primary px-6 py-2.5 text-sm font-extrabold text-white transition-all hover:bg-primary-hover hover:translate-y-[-1px] active:translate-y-[0] active:scale-95 disabled:opacity-70 disabled:hover:translate-y-0"
             onClick={onRun}
             disabled={isRunning}
           >
             {isRunning ? (
               <Activity size={16} className="animate-spin" />
             ) : (
-              <Rocket size={16} fill="white" />
+              <Play size={16} fill="currentColor" />
             )}
             {isRunning ? 'RUNNING...' : 'Execute Run'}
           </button>
-          <div className="ml-2 flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-slate-100 shadow-sm transition-transform hover:scale-105">
-            <IconMap name="user" size={18} />
-          </div>
         </div>
       </div>
     </header>

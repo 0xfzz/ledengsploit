@@ -147,7 +147,7 @@ export const LogViewer: React.FC<LogViewerProps> = ({
         <div className="flex items-center gap-4 overflow-x-auto no-scrollbar h-full">
           <button 
             onClick={() => { setActivePipelineId('GLOBAL'); setActiveToolId(null); }}
-            className={`flex items-center gap-2 px-3 h-full text-[11px] font-bold transition-colors border-b-2 ${
+            className={`flex items-center gap-2 px-3 h-full text-xs font-bold transition-colors border-b-2 ${
               activePipelineId === 'GLOBAL' 
                 ? 'text-blue-400 border-blue-500 bg-slate-700/50' 
                 : 'text-slate-400 border-transparent hover:text-slate-200'
@@ -161,7 +161,7 @@ export const LogViewer: React.FC<LogViewerProps> = ({
             <button 
               key={p.id}
               onClick={() => { setActivePipelineId(p.id); setActiveToolId(null); }}
-              className={`flex items-center gap-2 px-3 h-full text-[11px] font-bold transition-colors border-b-2 whitespace-nowrap ${
+              className={`flex items-center gap-2 px-3 h-full text-xs font-bold transition-colors border-b-2 whitespace-nowrap ${
                 activePipelineId === p.id 
                   ? 'text-blue-400 border-blue-500 bg-slate-700/50' 
                   : 'text-slate-400 border-transparent hover:text-slate-200'
@@ -189,7 +189,7 @@ export const LogViewer: React.FC<LogViewerProps> = ({
           {/* Tool Sub-menu Sidebar */}
           {activePipelineId !== 'GLOBAL' && (
             <div className="w-48 bg-slate-900 border-r border-slate-800 flex flex-col overflow-y-auto custom-scrollbar">
-              <div className="px-3 py-2 text-[10px] font-black text-slate-500 uppercase tracking-widest border-b border-slate-800 flex items-center gap-2">
+              <div className="px-3 py-2 text-xs font-black text-slate-500 uppercase border-b border-slate-800 flex items-center gap-2">
                 <List className="w-3 h-3" />
                 Pipeline Steps
               </div>
@@ -231,10 +231,10 @@ export const LogViewer: React.FC<LogViewerProps> = ({
             ) : (
               filteredLogs.map((log, i) => (
                 <div key={i} className="mb-0.5 leading-relaxed group">
-                  <span className="text-slate-500 mr-3 text-[11px]">
+                  <span className="text-slate-500 mr-3 text-xs">
                     {new Date(log.timestamp * 1000).toLocaleTimeString([], { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' })}
                   </span>
-                  <span className={`font-bold mr-2 text-[11px] ${
+                  <span className={`font-bold mr-2 text-xs ${
                     log.level === 'ERROR' ? 'text-red-400' : 
                     log.level === 'WARNING' ? 'text-yellow-400' : 
                     log.level === 'TOOL' ? 'text-blue-400' : 'text-slate-400'
@@ -242,7 +242,7 @@ export const LogViewer: React.FC<LogViewerProps> = ({
                     [{log.level}]
                   </span>
                   {log.context.tool_id && (activePipelineId === 'GLOBAL' || !activeToolId) && (
-                    <span className="text-blue-500/70 mr-2 text-[10px] font-mono">
+                    <span className="text-blue-500/70 mr-2 text-xs font-mono">
                       [{log.context.tool_id.split('-').pop()}]
                     </span>
                   )}

@@ -1,50 +1,45 @@
 import { useMemo } from 'react';
 import type { NodeProps } from 'reactflow';
 import { Handle, Position } from 'reactflow';
-import { Database, FileText, Upload } from 'lucide-react';
+import { ArrowRightSquare } from 'lucide-react';
 
 export function InputNode({ data, selected }: NodeProps) {
-  const label = String(data.label ?? 'Input Source');
-  const mode = (data.mode as 'text' | 'file') || 'text';
+  const label = String(data.label ?? 'Input');
 
   const typeStyle = useMemo(() => ({
-    border: selected ? 'border-primary shadow-md shadow-primary/20' : 'border-slate-200',
-    icon: 'text-primary',
-    text: selected ? 'text-primary' : 'text-slate-900',
-    badge: 'bg-slate-100 text-slate-400'
+    border: selected ? 'border-2 border-amber-400' : 'border-2 border-slate-200',
+    accent: 'bg-[#ffcc00]',
+    icon: 'text-[#ffcc00]',
   }), [selected]);
 
   return (
-    <div className="relative">
+    <div className="relative group">
       <div
-        className={`w-[260px] rounded-xl border-2 bg-white p-4 shadow-sm transition-all duration-300 ${typeStyle.border}`}
+        className={`w-[260px] rounded-xl border-2 bg-white pb-5 overflow-hidden transition-all duration-300 ${typeStyle.border}`}
       >
-        <div className="mb-3 flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <Database size={14} className={typeStyle.icon} />
-            <span className={`truncate max-w-[140px] text-[0.95rem] font-bold ${typeStyle.text}`}>{label}</span>
+        {/* Accent Top Border Integrated */}
+        <div className={`h-[6px] w-full mb-4 ${typeStyle.accent}`} />
+        
+        <div className="px-5">
+          <div className="mb-5 flex items-center gap-3">
+            <ArrowRightSquare size={22} strokeWidth={2.5} className={typeStyle.icon} />
+            <span className="text-base font-bold text-slate-800">{label}</span>
           </div>
-          <div className="flex items-center gap-1.5 rounded-md bg-slate-50 px-2 py-1 text-slate-500 border border-slate-100">
-            {mode === 'text' ? <FileText size={10} /> : <Upload size={10} />}
-            <span className="text-[9px] font-black tracking-tight uppercase">{mode === 'text' ? 'Text' : 'File'}</span>
-          </div>
-        </div>
 
-        <div className="flex flex-wrap gap-1.5">
-          <div
-            className={`max-w-full rounded px-2 py-1 text-[0.6rem] font-bold uppercase leading-snug tracking-wide ${typeStyle.badge}`}
-          >
-            <span className="opacity-60 font-black">OUT</span>{' '}
-            {(data.output_types as string[] | undefined)?.length
-              ? (data.output_types as string[]).join(', ').toUpperCase()
-              : 'RAW_INPUT'}
+          <div className="flex w-full items-center gap-4 rounded-lg bg-[#f8fafc] px-4 py-3 border-2 border-slate-200">
+            <span className="text-xs font-bold uppercase text-[#94a3b8]">Out</span>
+            <span className="text-sm font-bold text-slate-700 uppercase">
+              {(data.output_types as string[] | undefined)?.length
+                ? (data.output_types as string[]).join(', ').toUpperCase()
+                : 'RAW_INPUT'}
+            </span>
           </div>
         </div>
 
         <Handle
           type="source"
           position={Position.Right}
-          className={`rf-handle-v2 ${selected ? 'rf-handle-v2-selected' : ''}`}
+          className={`rf-handle-v3 ${selected ? 'rf-handle-v3-selected' : ''}`}
         />
       </div>
     </div>

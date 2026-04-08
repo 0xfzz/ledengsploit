@@ -1,9 +1,55 @@
 {
   "id": "test2",
   "name": "test2",
+  "description": "",
   "raw_input_source": "test2.input.txt",
   "created_at": 1775578577.658363,
-  "updated_at": 1775578581.4311306,
-  "pipelines": [],
-  "edges": []
+  "updated_at": 1775625768.1025186,
+  "pipelines": [
+    {
+      "id": "pipeline-6qybt6d53",
+      "name": "Pre-Processor",
+      "type": "pre_processor_pipeline",
+      "nodes": [
+        {
+          "id": "t_1775624494824_1v80m",
+          "tool": "core.preprocess.target_loader"
+        }
+      ],
+      "edges": [],
+      "input_types": [
+        "raw_input"
+      ],
+      "output_types": [
+        "domain",
+        "url",
+        "ip"
+      ]
+    },
+    {
+      "id": "pipeline-huskgu43u",
+      "name": "Standard Pipeline",
+      "type": "pipeline",
+      "nodes": [
+        {
+          "id": "t_1775624689425_j15o3",
+          "tool": "core.exploit.nuclei"
+        }
+      ],
+      "edges": [],
+      "input_types": [
+        "url"
+      ],
+      "output_types": [
+        "vulnerability",
+        "severity"
+      ]
+    }
+  ],
+  "edges": [
+    [
+      "pipeline-6qybt6d53",
+      "pipeline-huskgu43u"
+    ]
+  ]
 }

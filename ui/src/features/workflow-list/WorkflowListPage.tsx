@@ -1,14 +1,24 @@
+import { Plus, ArrowRight, Layout } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Plus, Search, Layout, ArrowRight, Database, Activity, Shield } from 'lucide-react';
 import { apiUrl } from '../../lib/api';
+import { TopBar } from '../../components/layout/TopBar';
+import { Button } from '../../components/ui/Button';
+import { Card } from '../../components/ui/Card';
+import { Badge } from '../../components/ui/Badge';
+import { SearchBar } from '../../components/ui/SearchBar';
 import { CreateWorkflowModal } from './CreateWorkflowModal';
 
 interface Workflow {
   id: string;
   name: string;
-  pipelines: unknown[];
+  description?: string;
+  updated_at?: number;
+  created_at?: number;
+  pipelines: { type: string }[];
 }
+
+
 
 export default function WorkflowListPage() {
   const [workflows, setWorkflows] = useState<Workflow[]>([]);
@@ -26,90 +36,95 @@ export default function WorkflowListPage() {
   const filteredWorkflows = workflows.filter(
     (wf) =>
       wf.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      wf.id.toLowerCase().includes(searchTerm.toLowerCase()),
+      wf.id.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      wf.description?.toLowerCase().includes(searchTerm.toLowerCase()),
   );
 
   return (
-    <div className="flex h-full min-h-0 flex-col bg-slate-50">
-      <header className="flex shrink-0 items-center justify-between gap-4 border-b border-slate-200 bg-white px-6 py-5 md:px-10">
-        <div className="flex items-center gap-4">
-          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-sky-50 text-primary">
-            <Shield size={24} />
-          </div>
-          <div>
-            <h1 className="m-0 text-xl font-bold tracking-tight text-slate-900 md:text-2xl">
-              Interactive Pentest Pipeline
-            </h1>
-            <p className="m-0 mt-0.5 text-sm text-slate-500">Orchestrate your security operations</p>
-          </div>
-        </div>
-        <button
-          type="button"
-          className="flex cursor-pointer items-center gap-2 rounded-lg border-0 bg-primary px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-primary-hover"
-          onClick={() => setIsCreating(true)}
-        >
-          <Plus size={18} />
-          New Workflow
-        </button>
-      </header>
+    <div className="flex h-full min-h-0 flex-col bg-[#f8fafc]">
+      <TopBar
+        centerContent={
+          <SearchBar
+            containerClassName="max-w-xl"
+            placeholder="Search workflows..."
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+          />
+        }
+        actionsContent={
+          <Button
+            leftIcon={<Plus size={18} />}
+            variant="primary"
+            onClick={() => setIsCreating(true)}
+          >
+            New Workflow
+          </Button>
+        }
+      />
 
-      <main className="min-h-0 flex-1 overflow-y-auto px-6 py-8 md:px-10">
-        <div className="mx-auto mb-8 max-w-6xl">
-          <div className="relative max-w-md">
-            <Search size={18} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-            <input
-              className="w-full rounded-lg border border-slate-200 bg-white py-2.5 pl-10 pr-4 text-sm text-slate-900 shadow-sm outline-none ring-primary placeholder:text-slate-400 focus:ring-2"
-              placeholder="Search workflows..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-            />
-          </div>
+      <main className="min-h-0 flex-1 overflow-y-auto px-8 py-12 md:px-14">
+        <div className="mx-auto mb-14 max-w-7xl">
+          <h1 className="m-0 text-3xl font-black text-slate-900">Workflow Dashboard</h1>
+          <p className="m-0 mt-3 max-w-2xl text-base leading-relaxed text-slate-500">
+            Manage and monitor your security orchestration pipelines from a single architectural view.
+          </p>
         </div>
 
-        <div className="mx-auto grid max-w-6xl grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="mx-auto grid max-w-7xl grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-3">
           {filteredWorkflows.map((wf) => (
-            <button
+            <Card
               key={wf.id}
-              type="button"
-              className="flex cursor-pointer flex-col rounded-xl border border-slate-200 bg-white p-5 text-left shadow-sm transition-all hover:border-primary hover:shadow-md"
+              hoverable
+              className="group flex flex-col p-7 text-left"
               onClick={() => navigate(`/workflow/${wf.id}`)}
             >
-              <div className="mb-4 flex items-start gap-3">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-sky-50 text-primary">
-                  <Layout size={20} />
+              <div className="mb-6 flex flex-col gap-2">
+                <div className="flex items-center justify-between">
+                  <Badge variant="primary">
+                    Managed Workflow
+                  </Badge>
+                  <ArrowRight size={18} className="translate-x-[-10px] text-slate-300 opacity-0 transition-all group-hover:translate-x-0 group-hover:opacity-100" />
                 </div>
-                <div className="min-w-0">
-                  <h3 className="m-0 truncate text-base font-semibold text-slate-900">{wf.name}</h3>
-                  <code className="mt-1 block truncate text-xs text-slate-500">{wf.id}</code>
+                <h3 className="m-0 text-xl font-bold text-slate-900 group-hover:text-primary transition-colors">
+                  {wf.name}
+                </h3>
+              </div>
+              
+              <p className="m-0 mb-8 flex-1 text-sm leading-relaxed text-slate-500 line-clamp-2">
+                {wf.description || 'No description provided for this operational pipeline.'}
+              </p>
+
+              <div className="flex items-center justify-between border-t border-slate-100 pt-6">
+                <div className="flex items-center gap-4">
+                  <div className="flex flex-col gap-0.5">
+                    <span className="text-xs font-extrabold uppercase text-slate-400">Stages</span>
+                    <span className="text-sm font-bold text-slate-700">{wf.pipelines?.length || 0} Components</span>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2 rounded-lg bg-slate-50 px-3 py-1.5 text-xs font-bold text-slate-500">
+                  <Layout size={14} className="opacity-60" />
+                  View Logic
                 </div>
               </div>
-              <div className="mt-auto flex items-center justify-between border-t border-slate-100 pt-4 text-sm text-slate-500">
-                <div className="flex items-center gap-1.5">
-                  <Activity size={14} />
-                  <span>{wf.pipelines.length} Stages</span>
-                </div>
-                <div className="flex items-center gap-1 font-medium text-primary">
-                  <span>Open</span>
-                  <ArrowRight size={14} />
-                </div>
-              </div>
-            </button>
+            </Card>
           ))}
 
           {filteredWorkflows.length === 0 && !isCreating && (
-            <div className="col-span-full flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 bg-white px-8 py-16 text-center">
-              <Database size={48} className="mb-4 text-slate-300" />
-              <h3 className="m-0 text-lg font-semibold text-slate-800">No workflows found</h3>
-              <p className="mt-2 max-w-sm text-sm text-slate-500">
-                Create your first automated pentest pipeline to get started.
+            <div className="col-span-full flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-slate-200 bg-white px-8 py-20 text-center">
+              <Layout size={48} className="mb-4 text-slate-300" />
+              <h3 className="m-0 text-xl font-bold text-slate-900">No workflows found</h3>
+              <p className="mt-2 max-w-sm text-slate-500">
+                Create your first automated pentest pipeline to get started with orchestration.
               </p>
-              <button
-                type="button"
-                className="mt-6 cursor-pointer rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm hover:bg-slate-50"
+              <Button
+                variant="primary"
+                size="lg"
+                leftIcon={<Plus size={20} />}
                 onClick={() => setIsCreating(true)}
+                className="mt-8"
               >
-                Create Workflow
-              </button>
+                Create New Workflow
+              </Button>
             </div>
           )}
         </div>

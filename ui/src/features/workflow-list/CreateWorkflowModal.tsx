@@ -1,5 +1,9 @@
 import { useState, type FormEvent } from 'react';
 import { apiUrl } from '../../lib/api';
+import { Button } from '../../components/ui/Button';
+import { Label } from '../../components/ui/Label';
+import { Input } from '../../components/ui/Input';
+import { TextArea } from '../../components/ui/TextArea';
 
 type CreateWorkflowModalProps = {
   open: boolean;
@@ -9,6 +13,7 @@ type CreateWorkflowModalProps = {
 
 export function CreateWorkflowModal({ open, onClose, onCreated }: CreateWorkflowModalProps) {
   const [name, setName] = useState('');
+  const [description, setDescription] = useState('');
 
   if (!open) return null;
 
@@ -21,6 +26,7 @@ export function CreateWorkflowModal({ open, onClose, onCreated }: CreateWorkflow
     const newWorkflow = {
       id,
       name: name.trim(),
+      description: description.trim(),
       pipelines: [],
       edges: [],
     };
@@ -34,6 +40,7 @@ export function CreateWorkflowModal({ open, onClose, onCreated }: CreateWorkflow
       if (res.ok) {
         onCreated(id);
         setName('');
+        setDescription('');
       }
     } catch (err) {
       console.error('Failed to create workflow:', err);
@@ -53,7 +60,7 @@ export function CreateWorkflowModal({ open, onClose, onCreated }: CreateWorkflow
       onKeyDown={(e) => e.key === 'Escape' && onClose()}
     >
       <div
-        className="w-full max-w-md rounded-xl border border-slate-200 bg-white shadow-xl"
+        className="w-full max-w-md rounded-2xl border-2 border-slate-300 bg-white shadow-xl overflow-hidden"
         role="dialog"
         aria-modal="true"
         aria-labelledby="create-wf-title"
@@ -64,46 +71,53 @@ export function CreateWorkflowModal({ open, onClose, onCreated }: CreateWorkflow
           <h2 id="create-wf-title" className="m-0 text-lg font-bold text-slate-900">
             Create New Workflow
           </h2>
-          <button
-            type="button"
-            className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border-0 bg-transparent text-xl leading-none text-slate-500 hover:bg-slate-100 hover:text-slate-900"
+          <Button
+            variant="ghost"
+            size="icon"
             onClick={onClose}
             aria-label="Close"
           >
             ×
-          </button>
+          </Button>
         </div>
         <form onSubmit={handleSubmit}>
-          <div className="px-6 py-5">
-            <div className="flex flex-col gap-2">
-              <label htmlFor="wf-name" className="text-[0.75rem] font-bold uppercase text-slate-500">
-                Workflow Name
-              </label>
-              <input
+          <div className="flex flex-col gap-5 px-6 py-5">
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="wf-name">Workflow Name</Label>
+              <Input
                 id="wf-name"
                 autoFocus
-                className="w-full rounded-lg border border-slate-200 bg-[#fcfdfe] px-3 py-2.5 text-[0.9rem] text-slate-900 outline-none ring-primary focus:ring-2"
                 placeholder="e.g. External Infrastructure Scan"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
               />
-              <p className="m-0 text-[0.8rem] text-slate-500">ID will be generated as: {slugPreview || '…'}</p>
+              <p className="m-0 text-xs font-bold text-slate-400 uppercase">ID will be generated as: {slugPreview || '…'}</p>
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="wf-desc">Description</Label>
+              <TextArea
+                id="wf-desc"
+                placeholder="Describe the purpose of this pipeline..."
+                rows={3}
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+              />
             </div>
           </div>
-          <div className="flex justify-end gap-2 border-t border-slate-100 px-6 py-4">
-            <button
-              type="button"
-              className="cursor-pointer rounded-lg border-0 bg-transparent px-4 py-2 text-[0.85rem] font-medium text-slate-600 hover:bg-slate-100"
+          <div className="flex justify-end gap-3 border-t border-slate-100 px-6 py-4 bg-slate-50/50">
+            <Button
+              variant="ghost"
               onClick={onClose}
             >
               Cancel
-            </button>
-            <button
+            </Button>
+            <Button
               type="submit"
-              className="cursor-pointer rounded-lg border-0 bg-primary px-4 py-2 text-[0.85rem] font-semibold text-white hover:bg-primary-hover"
+              variant="primary"
             >
               Create & Open
-            </button>
+            </Button>
           </div>
         </form>
       </div>

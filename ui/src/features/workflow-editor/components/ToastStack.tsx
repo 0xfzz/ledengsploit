@@ -17,7 +17,7 @@ export function ToastStack({ toasts }: ToastStackProps) {
       {toasts.map((toast) => (
         <div
           key={toast.id}
-          className={`pointer-events-auto flex items-center gap-3 rounded-xl bg-white px-5 py-3 shadow-lg transition-all duration-300 ${
+          className={`pointer-events-auto flex items-center gap-3 rounded-xl border border-slate-200 bg-white px-5 py-3 ring-1 ring-slate-100 transition-all duration-300 ${
             toast.type === 'success' ? 'border-l-4 border-success' : ''
           } ${toast.type === 'error' ? 'border-l-4 border-red-500' : ''} ${
             toast.type === 'info' ? 'border-l-4 border-slate-300' : ''
@@ -26,7 +26,7 @@ export function ToastStack({ toasts }: ToastStackProps) {
           <IconMap
             name={toast.type === 'error' ? 'shield' : toast.type === 'success' ? 'zap' : 'terminal'}
           />
-          <div className="text-[0.9rem] text-slate-800">{toast.message}</div>
+          <div className="text-sm text-slate-800">{toast.message}</div>
         </div>
       ))}
     </div>

@@ -1,8 +1,9 @@
 {
   "id": "test2",
   "name": "test2",
+  "description": "",
   "created_at": 1775578577.658363,
-  "updated_at": 1775578581.4311306,
+  "updated_at": 1775625768.1025186,
   "raw_input_source": "test2.input.txt",
   "pipelines": [
     {
@@ -12,10 +13,53 @@
       "nodes": [],
       "edges": [],
       "input_types": [],
-      "output_types": [],
+      "output_types": [
+        "RAW_INPUT"
+      ],
       "x": 226.0,
       "y": 347.0
+    },
+    {
+      "id": "pipeline-6qybt6d53",
+      "name": "Pre-Processor",
+      "type": "pre_processor_pipeline",
+      "nodes": [
+        {
+          "id": "t_1775624494824_1v80m",
+          "tool": "core.preprocess.target_loader",
+          "x": 230.20964249789063,
+          "y": -331.38825847302064
+        }
+      ],
+      "edges": [],
+      "x": 567.0,
+      "y": 349.75
+    },
+    {
+      "id": "pipeline-huskgu43u",
+      "name": "Standard Pipeline",
+      "type": "pipeline",
+      "nodes": [
+        {
+          "id": "t_1775624689425_j15o3",
+          "tool": "core.exploit.nuclei",
+          "x": 2.046297272572474,
+          "y": 55.003531071805895
+        }
+      ],
+      "edges": [],
+      "x": 573.5217592249073,
+      "y": 168.21278033062896
     }
   ],
-  "edges": []
+  "edges": [
+    [
+      "input_fyrbn",
+      "pipeline-6qybt6d53"
+    ],
+    [
+      "pipeline-6qybt6d53",
+      "pipeline-huskgu43u"
+    ]
+  ]
 }

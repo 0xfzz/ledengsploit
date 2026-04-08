@@ -1,31 +1,31 @@
 import { useMemo } from 'react';
 import type { NodeProps } from 'reactflow';
 import { Handle, Position } from 'reactflow';
-import { Layers, Loader2, CheckCircle2, AlertCircle } from 'lucide-react';
+import { Zap, Monitor, Layers, Loader2, CheckCircle2, AlertCircle } from 'lucide-react';
 
 export function PipelineNode({ data, selected }: NodeProps) {
   const typeStyle = useMemo(() => {
     switch (data.type) {
       case 'pre_processor_pipeline':
         return {
-          border: selected ? 'border-emerald-500 shadow-md shadow-emerald-500/20' : 'border-emerald-200',
-          icon: 'text-emerald-500',
-          text: selected ? 'text-emerald-600' : 'text-slate-900',
-          badge: 'bg-emerald-50 text-emerald-700'
+          accent: 'bg-indigo-500',
+          icon: <Zap size={16} className="text-indigo-500" />,
+          label: 'Pre-Processor',
+          border: selected ? 'border-2 border-indigo-500' : 'border-2 border-slate-200'
         };
       case 'post_processor_pipeline':
         return {
-          border: selected ? 'border-indigo-500 shadow-md shadow-indigo-500/20' : 'border-indigo-200',
-          icon: 'text-indigo-500',
-          text: selected ? 'text-indigo-600' : 'text-slate-900',
-          badge: 'bg-indigo-50 text-indigo-700'
+          accent: 'bg-purple-500',
+          icon: <Layers size={16} className="text-purple-500" />,
+          label: 'Post-Processor',
+          border: selected ? 'border-2 border-purple-500' : 'border-2 border-slate-200'
         };
       default:
         return {
-          border: selected ? 'border-primary shadow-md shadow-primary/20' : 'border-slate-200',
-          icon: 'text-primary',
-          text: selected ? 'text-primary' : 'text-slate-900',
-          badge: 'bg-slate-100 text-slate-600'
+          accent: 'bg-blue-500',
+          icon: <Monitor size={16} className="text-blue-500" />,
+          label: 'Standard Stage',
+          border: selected ? 'border-2 border-blue-500' : 'border-2 border-slate-200'
         };
     }
   }, [data.type, selected]);
@@ -44,61 +44,68 @@ export function PipelineNode({ data, selected }: NodeProps) {
   }, [data.status]);
 
   return (
-    <div className="relative">
-      {/* Node Content */}
+    <div className="relative group">
       <div
-        className={`w-[260px] rounded-xl border-2 bg-white p-4 shadow-sm transition-all duration-300 
-          ${typeStyle.border} 
+        className={`w-[260px] rounded-xl border-2 bg-white pb-5 overflow-hidden transition-all duration-300 ${typeStyle.border}
           ${data.status === 'running' ? 'node-running' : ''} 
           ${data.status === 'error' ? 'node-error' : ''}
         `}
       >
-        <div className="mb-3 flex items-center justify-between">
-          <div className={`flex items-center gap-2.5 text-[0.95rem] font-bold ${typeStyle.text}`}>
-            <Layers size={14} className={typeStyle.icon} />
-            <span>{String(data.label)}</span>
-          </div>
-          
-          {/* Status Badge */}
-          {statusInfo && (
-            <div className={`flex items-center gap-1.5 px-2 py-0.5 rounded-full ${statusInfo.color} text-white shadow-sm`}>
-              {statusInfo.icon}
-              <span className="text-[10px] font-black tracking-tighter">{statusInfo.label}</span>
+        {/* Accent Top Border Integrated */}
+        <div className={`h-[6px] w-full mb-5 ${typeStyle.accent}`} />
+        
+        <div className="px-6">
+          <div className="mb-6 flex flex-col gap-1">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                {typeStyle.icon}
+                <span className="text-xs font-bold uppercase text-[#94a3b8]">
+                  {typeStyle.label}
+                </span>
+              </div>
+              {statusInfo && (
+                <div className={`flex items-center gap-1.5 px-2 py-0.5 rounded-full ${statusInfo.color} text-white`}>
+                  {statusInfo.icon}
+                </div>
+              )}
             </div>
-          )}
-        </div>
+            <h3 className="mt-1 truncate text-base font-bold text-slate-900">{String(data.label)}</h3>
+          </div>
 
-        <div className="flex flex-wrap gap-1.5">
-          <div
-            className={`max-w-full rounded px-2 py-1 text-[0.6rem] font-bold uppercase leading-snug tracking-wide ${typeStyle.badge}`}
-            title="Pipeline input / output types (from tools in this stage)"
-          >
-            <span className="opacity-60 font-black">IN</span>{' '}
-            {(data.input_types as string[] | undefined)?.length
-              ? (data.input_types as string[]).join(', ').toUpperCase()
-              : '—'}
-            <span className="mx-1 opacity-40 font-bold text-slate-300">→</span>
-            <span className="opacity-60 font-black">OUT</span>{' '}
-            {(data.output_types as string[] | undefined)?.length
-              ? (data.output_types as string[]).join(', ').toUpperCase()
-              : '—'}
+          <div className="flex items-center justify-between">
+             <div className="flex items-center gap-2 pr-4">
+                <span className="text-xs font-black text-slate-300 uppercase">In</span>
+                <span className="text-xs font-bold text-slate-400 uppercase">
+                  {data.input_types?.length > 0 ? data.input_types.join(', ') : 'Input'}
+                </span>
+             </div>
+
+             <div className="flex items-center gap-2">
+                {data.type !== 'post_processor_pipeline' && (
+                  <>
+                    <span className="text-xs font-black text-slate-300 uppercase">Out</span>
+                    <span className="text-xs font-bold text-slate-400 uppercase">
+                      {data.output_types?.length > 0 ? data.output_types.join(', ') : 'Input'}
+                    </span>
+                  </>
+                )}
+             </div>
           </div>
         </div>
 
         <Handle
           type="target"
           position={Position.Left}
-          className={`rf-handle-v2 ${selected ? 'rf-handle-v2-selected' : ''}`}
+          className={`rf-handle-v3 ${selected ? 'rf-handle-v3-selected' : ''}`}
         />
         {data.type !== 'post_processor_pipeline' && (
           <Handle
             type="source"
             position={Position.Right}
-            className={`rf-handle-v2 ${selected ? 'rf-handle-v2-selected' : ''}`}
+            className={`rf-handle-v3 ${selected ? 'rf-handle-v3-selected' : ''}`}
           />
         )}
       </div>
     </div>
   );
 }
-

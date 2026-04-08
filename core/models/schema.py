@@ -24,6 +24,7 @@ class PipelineSchema(BaseModel):
 class WorkflowSchema(BaseModel):
     id: str
     name: str
+    description: Optional[str] = None
     created_at: Optional[float] = None
     updated_at: Optional[float] = None
     raw_input_source: Optional[str] = None

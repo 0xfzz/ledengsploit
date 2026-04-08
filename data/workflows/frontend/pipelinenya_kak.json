@@ -1,8 +1,9 @@
 {
   "id": "pipelinenya_kak",
   "name": "pipelinenya kak",
+  "description": "",
   "created_at": 1775578558.2959714,
-  "updated_at": 1775578565.6840568,
+  "updated_at": 1775619948.303316,
   "raw_input_source": "pipelinenya_kak.input.txt",
   "pipelines": [
     {
@@ -13,8 +14,8 @@
         {
           "id": "t_1775578452770_bds6b",
           "tool": "core.preprocess.target_loader",
-          "x": 0,
-          "y": 0
+          "x": 0.0,
+          "y": 0.0
         }
       ],
       "edges": [],
@@ -29,8 +30,8 @@
         {
           "id": "t_1775578463484_ek87d",
           "tool": "core.recon.subfinder",
-          "x": 0,
-          "y": 0
+          "x": 0.0,
+          "y": 0.0
         }
       ],
       "edges": [],
@@ -45,8 +46,8 @@
         {
           "id": "t_1775578476594_ssbkp",
           "tool": "core.postprocess.formatter",
-          "x": 0,
-          "y": 0
+          "x": 0.0,
+          "y": 0.0
         }
       ],
       "edges": [],

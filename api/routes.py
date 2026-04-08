@@ -58,8 +58,10 @@ async def update_workflow(
     try:
         workflow_data = json.loads(workflow)
         workflow_obj = WorkflowFrontendSchema(**workflow_data)
+        
+        # ID renaming is not allowed
         if workflow_obj.id != workflow_id:
-             raise HTTPException(status_code=400, detail="Workflow ID mismatch")
+             raise HTTPException(status_code=400, detail="Workflow ID mismatch (renaming not allowed)")
              
         storage.upsert(workflow_obj, input_content=input_content)
         return workflow_obj

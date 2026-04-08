@@ -1,9 +1,10 @@
 {
   "id": "pipelinenya_kak",
   "name": "pipelinenya kak",
+  "description": "",
   "raw_input_source": "pipelinenya_kak.input.txt",
   "created_at": 1775578558.2959714,
-  "updated_at": 1775578565.6840568,
+  "updated_at": 1775619948.303316,
   "pipelines": [
     {
       "id": "stage_0u3fa",

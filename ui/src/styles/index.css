@@ -5,6 +5,18 @@
   --color-primary-hover: #0a58ca;
   --color-success: #1a7f37;
   --font-family-mono-flow: "JetBrains Mono", "Fira Code", ui-monospace, monospace;
+  
+  /* Mathematical Fluid Typography (Ratio: 1.250 Major Third) */
+  /* Bounds: 320px (20rem) to 1280px (80rem) */
+  --font-size-xs: clamp(0.64rem, calc(0.6133rem + 0.1333vw), 0.72rem);
+  --font-size-sm: clamp(0.80rem, calc(0.7667rem + 0.1667vw), 0.90rem);
+  --font-size-base: clamp(1.00rem, calc(0.9583rem + 0.208vw), 1.125rem);
+  --font-size-lg: clamp(1.25rem, calc(1.198rem + 0.260vw), 1.406rem);
+  --font-size-xl: clamp(1.563rem, calc(1.498rem + 0.325vw), 1.758rem);
+  --font-size-2xl: clamp(1.953rem, calc(1.872rem + 0.407vw), 2.197rem);
+  --font-size-3xl: clamp(2.441rem, calc(2.339rem + 0.510vw), 2.747rem);
+  --font-size-4xl: clamp(3.052rem, calc(2.925rem + 0.635vw), 3.433rem);
+  --font-size-5xl: clamp(3.815rem, calc(3.656rem + 0.795vw), 4.292rem);
 }
 
 @layer base {
