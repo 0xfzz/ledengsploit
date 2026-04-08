@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useRef, useCallback, useMemo } from 'react';
 import { 
   Terminal, ChevronDown, ChevronUp, Activity, 
-  TerminalSquare, Layers, List
+  TerminalSquare, Layers, List, X
 } from 'lucide-react';
 
 interface LogEntry {
@@ -18,16 +18,20 @@ interface LogEntry {
 interface LogViewerProps {
   workflowId: string;
   runId: string | null;
-  isVisible: boolean;
+  isOpen: boolean;
+  isMinimized: boolean;
   onToggle: () => void;
+  onMinimizeToggle: () => void;
   pipelines: { id: string; name: string }[];
 }
 
 export const LogViewer: React.FC<LogViewerProps> = ({ 
   workflowId, 
   runId, 
-  isVisible,
+  isOpen,
+  isMinimized,
   onToggle,
+  onMinimizeToggle,
   pipelines
 }) => {
   const [logs, setLogs] = useState<LogEntry[]>([]);
@@ -43,7 +47,7 @@ export const LogViewer: React.FC<LogViewerProps> = ({
 
   // Real-time log streaming implementation
   useEffect(() => {
-    if (!runId || !isVisible) return;
+    if (!runId || !isOpen) return;
 
     // Reset logs for new run
     setLogs([]);
@@ -97,7 +101,7 @@ export const LogViewer: React.FC<LogViewerProps> = ({
         streamAbortController.current.abort();
       }
     };
-  }, [workflowId, runId, isVisible, appendLog]);
+  }, [workflowId, runId, isOpen, appendLog]);
 
   // Auto-scroll to bottom
   useEffect(() => {
@@ -135,12 +139,12 @@ export const LogViewer: React.FC<LogViewerProps> = ({
     return results;
   }, [logs, activePipelineId, activeToolId]);
 
-  if (!isVisible && !runId) return null;
+  if (!isOpen) return null;
 
   return (
     <div 
       className="log-viewer-panel" 
-      style={{ height: isVisible ? `${height}px` : '40px' }}
+      style={{ height: isMinimized ? '40px' : `${height}px` }}
     >
       {/* Header / Pipeline Tabs */}
       <div className="flex items-center justify-between px-4 h-10 bg-slate-800 border-b border-slate-700 select-none">
@@ -175,16 +179,24 @@ export const LogViewer: React.FC<LogViewerProps> = ({
 
         <div className="flex items-center gap-2">
           <button 
-            onClick={onToggle}
-            className="p-1 hover:bg-slate-700 rounded text-slate-400 hover:text-slate-200"
+            onClick={onMinimizeToggle}
+            className="p-1 hover:bg-slate-700 rounded text-slate-400 hover:text-slate-200 transition-colors"
+            title={isMinimized ? "Expand Terminal" : "Collapse Terminal"}
           >
-            {isVisible ? <ChevronDown className="w-4 h-4" /> : <ChevronUp className="w-4 h-4" />}
+            {isMinimized ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+          </button>
+          <button 
+            onClick={onToggle}
+            className="p-1 hover:bg-red-500/20 rounded text-slate-400 hover:text-red-400 transition-colors"
+            title="Hide Terminal"
+          >
+            <X className="w-4 h-4" />
           </button>
         </div>
       </div>
 
       {/* Main Content: Sidebar + Terminal */}
-      {isVisible && (
+      {!isMinimized && (
         <div className="flex flex-1 overflow-hidden">
           {/* Tool Sub-menu Sidebar */}
           {activePipelineId !== 'GLOBAL' && (

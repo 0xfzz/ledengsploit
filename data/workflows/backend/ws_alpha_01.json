@@ -1,129 +1,122 @@
 {
-    "id":  "ws_alpha_01",
-    "name":  "Tesla Bug Bounty",
-    "raw_input_source":  "ws_alpha_01.input.txt",
-    "pipelines":  [
-                      {
-                          "id":  "pipe_recon",
-                          "name":  "Passive Recon",
-                          "type":  "pipeline",
-                          "nodes":  [
-                                        {
-                                            "id":  "sub_1",
-                                            "tool":  "core.recon.subfinder"
-                                        }
-                                    ],
-                          "edges":  [
-
-                                    ],
-                          "input_types":  [
-                                              "domain"
-                                          ],
-                          "output_types":  [
-                                               "subdomain"
-                                           ]
-                      },
-                      {
-                          "id":  "pipe_utils",
-                          "name":  "Endpoint Discovery",
-                          "type":  "pipeline",
-                          "nodes":  [
-                                        {
-                                            "id":  "http_1",
-                                            "tool":  "core.utils.httpx"
-                                        }
-                                    ],
-                          "edges":  [
-
-                                    ],
-                          "input_types":  [
-                                              "subdomain"
-                                          ],
-                          "output_types":  [
-                                               "url",
-                                               "status_code"
-                                           ]
-                      },
-                      {
-                          "id":  "pipe_exploit",
-                          "name":  "Vulnerability Scan",
-                          "type":  "pipeline",
-                          "nodes":  [
-                                        {
-                                            "id":  "nuclei_1",
-                                            "tool":  "core.exploit.nuclei"
-                                        }
-                                    ],
-                          "edges":  [
-
-                                    ],
-                          "input_types":  [
-                                              "url"
-                                          ],
-                          "output_types":  [
-                                               "vulnerability",
-                                               "severity"
-                                           ]
-                      },
-                      {
-                          "id":  "stage_1hmgq",
-                          "name":  "Pre-Processor",
-                          "type":  "pre_processor_pipeline",
-                          "nodes":  [
-                                        {
-                                            "id":  "t_1775574332663_b3lkc",
-                                            "tool":  "core.preprocess.target_loader"
-                                        }
-                                    ],
-                          "edges":  [
-
-                                    ],
-                          "input_types":  [
-                                              "raw_input"
-                                          ],
-                          "output_types":  [
-                                               "domain",
-                                               "url",
-                                               "ip"
-                                           ]
-                      },
-                      {
-                          "id":  "stage_j5asl",
-                          "name":  "Post-Processor",
-                          "type":  "post_processor_pipeline",
-                          "nodes":  [
-                                        {
-                                            "id":  "t_1775574359276_bhh18",
-                                            "tool":  "core.postprocess.formatter"
-                                        }
-                                    ],
-                          "edges":  [
-
-                                    ],
-                          "input_types":  [
-                                              "*"
-                                          ],
-                          "output_types":  [
-                                               "report"
-                                           ]
-                      }
-                  ],
-    "edges":  [
-                  [
-                      "pipe_recon",
-                      "pipe_utils"
-                  ],
-                  [
-                      "pipe_utils",
-                      "pipe_exploit"
-                  ],
-                  [
-                      "stage_1hmgq",
-                      "pipe_recon"
-                  ],
-                  [
-                      "pipe_exploit",
-                      "stage_j5asl"
-                  ]
-              ]
+  "id": "ws_alpha_01",
+  "name": "Tesla Bug Bounty",
+  "description": "",
+  "raw_input_source": "ws_alpha_01.input.txt",
+  "created_at": 1775626203.7415447,
+  "updated_at": 1775628708.9679646,
+  "pipelines": [
+    {
+      "id": "pipe_recon",
+      "name": "Passive Recon",
+      "type": "pipeline",
+      "nodes": [
+        {
+          "id": "sub_1",
+          "tool": "core.recon.subfinder"
+        }
+      ],
+      "edges": [],
+      "input_types": [
+        "domain"
+      ],
+      "output_types": [
+        "subdomain"
+      ]
+    },
+    {
+      "id": "pipe_utils",
+      "name": "Endpoint Discovery",
+      "type": "pipeline",
+      "nodes": [
+        {
+          "id": "http_1",
+          "tool": "core.utils.httpx"
+        }
+      ],
+      "edges": [],
+      "input_types": [
+        "subdomain"
+      ],
+      "output_types": [
+        "url",
+        "status_code"
+      ]
+    },
+    {
+      "id": "pipe_exploit",
+      "name": "Vulnerability Scan",
+      "type": "pipeline",
+      "nodes": [
+        {
+          "id": "nuclei_1",
+          "tool": "core.exploit.nuclei"
+        }
+      ],
+      "edges": [],
+      "input_types": [
+        "url"
+      ],
+      "output_types": [
+        "vulnerability",
+        "severity"
+      ]
+    },
+    {
+      "id": "stage_1hmgq",
+      "name": "Pre-Processor",
+      "type": "pre_processor_pipeline",
+      "nodes": [
+        {
+          "id": "t_1775574332663_b3lkc",
+          "tool": "core.preprocess.target_loader"
+        }
+      ],
+      "edges": [],
+      "input_types": [
+        "raw_input"
+      ],
+      "output_types": [
+        "domain",
+        "url",
+        "ip"
+      ]
+    },
+    {
+      "id": "stage_j5asl",
+      "name": "Post-Processor",
+      "type": "post_processor_pipeline",
+      "nodes": [
+        {
+          "id": "t_1775574359276_bhh18",
+          "tool": "core.postprocess.formatter"
+        }
+      ],
+      "edges": [],
+      "input_types": [
+        "*"
+      ],
+      "output_types": [
+        "report"
+      ]
+    }
+  ],
+  "edges": [
+    [
+      "pipe_recon",
+      "pipe_utils"
+    ],
+    [
+      "pipe_utils",
+      "pipe_exploit"
+    ],
+    [
+      "stage_1hmgq",
+      "pipe_recon"
+    ],
+    [
+      "pipe_exploit",
+      "stage_j5asl"
+    ]
+  ]
 }

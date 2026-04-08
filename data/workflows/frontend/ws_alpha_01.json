@@ -1,6 +1,9 @@
 {
   "id": "ws_alpha_01",
   "name": "Tesla Bug Bounty",
+  "description": "",
+  "created_at": 1775626203.7415447,
+  "updated_at": 1775628708.9679646,
   "raw_input_source": "ws_alpha_01.input.txt",
   "pipelines": [
     {
@@ -11,8 +14,8 @@
         {
           "id": "sub_1",
           "tool": "core.recon.subfinder",
-          "x": 0,
-          "y": 0
+          "x": 0.0,
+          "y": 0.0
         }
       ],
       "edges": [],
@@ -27,13 +30,13 @@
         {
           "id": "http_1",
           "tool": "core.utils.httpx",
-          "x": 0,
-          "y": 0
+          "x": 133.93067846607664,
+          "y": -249.9336283185841
         }
       ],
       "edges": [],
-      "x": 850.0,
-      "y": 150.0
+      "x": 744.0064439321236,
+      "y": -246.17263579468568
     },
     {
       "id": "pipe_exploit",
@@ -43,8 +46,8 @@
         {
           "id": "nuclei_1",
           "tool": "core.exploit.nuclei",
-          "x": 0,
-          "y": 0
+          "x": -272.0796460176991,
+          "y": 248.8790560471977
         }
       ],
       "edges": [],
@@ -59,8 +62,8 @@
         {
           "id": "t_1775574332663_b3lkc",
           "tool": "core.preprocess.target_loader",
-          "x": 0,
-          "y": 0
+          "x": 111.78466076696168,
+          "y": -245.7153392330384
         }
       ],
       "edges": [],
@@ -75,8 +78,8 @@
         {
           "id": "t_1775574359276_bhh18",
           "tool": "core.postprocess.formatter",
-          "x": 0,
-          "y": 0
+          "x": 0.0,
+          "y": 0.0
         }
       ],
       "edges": [],
@@ -90,7 +93,9 @@
       "nodes": [],
       "edges": [],
       "input_types": [],
-      "output_types": [],
+      "output_types": [
+        "raw_input"
+      ],
       "x": -202.47324765294826,
       "y": -207.6662249247226
     }

@@ -107,15 +107,16 @@
 /* Log Viewer Styles */
 .log-viewer-panel {
   position: absolute;
-  bottom: 0;
+  bottom: 32px; /* Anchor above BottomBar */
   left: 0;
   right: 0;
   background: #0f172a; /* Slate 900 */
-  border-top: 1px solid #334155;
+  border-top: 1px solid #1e293b;
   z-index: 50;
   display: flex;
   flex-direction: column;
-  transition: height 0.3s ease;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  box-shadow: 0 -8px 24px -12px rgba(0, 0, 0, 0.5);
 }
 
 .log-terminal {

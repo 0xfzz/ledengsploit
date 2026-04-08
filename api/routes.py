@@ -269,5 +269,5 @@ def get_run_status(
     return {
         "run_id": run_id,
         "status": meta.get("status", "unknown"),
-        "completed_nodes": completed_nodes
+        "node_status": {node: "success" for node in completed_nodes}
     }

@@ -33,6 +33,7 @@ import { EditorSidebar } from './components/EditorSidebar';
 import { PropertiesPanel } from './components/PropertiesPanel';
 import { ToastStack, type ToastItem } from './components/ToastStack';
 import { SubFlowModal } from './components/SubFlowModal';
+import { BottomBar } from './components/BottomBar';
 import { LogViewer } from './components/LogViewer';
 
 function ZoomControls() {
@@ -113,8 +114,9 @@ function WorkflowEditor() {
   const [subNodes, setSubNodes, onSubNodesChange] = useNodesState([]);
   const [subEdges, setSubEdges, onSubEdgesChange] = useEdgesState([]);
   const [activeRunId, setActiveRunId] = useState<string | null>(null);
-  const [isLogVisible, setIsLogVisible] = useState(false);
-  const [, setNodeStatus] = useState<Record<string, 'pending' | 'running' | 'success' | 'error'>>({});
+  const [isLogOpen, setIsLogOpen] = useState(false);
+  const [isLogMinimized, setIsLogMinimized] = useState(false);
+  const [nodeStatus, setNodeStatus] = useState<Record<string, 'pending' | 'running' | 'success' | 'error'>>({});
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
 
   useEffect(() => {
@@ -339,7 +341,8 @@ function WorkflowEditor() {
   const handleExecuteRun = useCallback(async () => {
     setIsRunning(true);
     setNodeStatus({});
-    setIsLogVisible(true);
+    setIsLogOpen(true);
+    setIsLogMinimized(false);
     try {
       const res = await fetch(apiUrl(`/workflows/${workflowId}/execute`), { method: 'POST' });
       if (!res.ok) {
@@ -357,7 +360,7 @@ function WorkflowEditor() {
     if (!activeRunId) return;
     const interval = setInterval(async () => {
       try {
-        const res = await fetch(apiUrl(`/runs/${activeRunId}`));
+        const res = await fetch(apiUrl(`/workflows/${workflowId}/runs/${activeRunId}/status`));
         const data = await res.json();
         setNodeStatus(data.node_status || {});
         if (data.status === 'completed' || data.status === 'failed') {
@@ -525,6 +528,13 @@ function WorkflowEditor() {
     input: InputNode,
     bridge: BridgeNode,
   }), []);
+
+  const derivedStatus = useMemo(() => {
+    if (isRunning) return 'running';
+    if (Object.values(nodeStatus).some(s => s === 'error')) return 'error';
+    if (Object.values(nodeStatus).some(s => s === 'success')) return 'success';
+    return 'ready';
+  }, [isRunning, nodeStatus]);
 
   return (
     <div className="flex h-screen flex-col overflow-hidden bg-white">
@@ -710,9 +720,18 @@ function WorkflowEditor() {
       <LogViewer
          workflowId={workflowId || ''}
          runId={activeRunId}
-         isVisible={isLogVisible}
-         onToggle={() => setIsLogVisible(prev => !prev)}
+         isOpen={isLogOpen}
+         isMinimized={isLogMinimized}
+         onToggle={() => setIsLogOpen(prev => !prev)}
+         onMinimizeToggle={() => setIsLogMinimized(prev => !prev)}
          pipelines={nodes.filter(n => n.type === 'pipeline').map(n => ({ id: n.id, name: n.data.label }))}
+      />
+
+      <BottomBar 
+        isLogVisible={isLogOpen}
+        onToggleLogs={() => setIsLogOpen(prev => !prev)}
+        status={derivedStatus}
+        workflowName={workflowName}
       />
     </div>
   );
