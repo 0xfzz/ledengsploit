@@ -104,7 +104,7 @@ export function EditorSidebar({
             className="group flex cursor-grab items-center gap-3 px-3 py-2 hover:bg-[var(--color-surface-container)] rounded-lg transition-colors active:cursor-grabbing"
             draggable
             onDragStart={(e) =>
-              onDragStart(e, 'pipeline', 'Post-Processor', { type: 'pre_processor_pipeline' })
+              onDragStart(e, 'pipeline', 'Post-Processor', { type: 'post_processor_pipeline' })
             }
           >
             <Sliders size={16} strokeWidth={1.5} className="text-slate-400" />

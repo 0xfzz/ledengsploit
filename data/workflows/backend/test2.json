@@ -4,7 +4,7 @@
   "description": "",
   "raw_input_source": "test2.input.txt",
   "created_at": 1775578577.658363,
-  "updated_at": 1775625768.1025186,
+  "updated_at": 1775705919.5988474,
   "pipelines": [
     {
       "id": "pipeline-6qybt6d53",
@@ -44,12 +44,43 @@
         "vulnerability",
         "severity"
       ]
+    },
+    {
+      "id": "pipeline-cb4wm0puy",
+      "name": "Standard Pipeline",
+      "type": "pipeline",
+      "nodes": [],
+      "edges": [],
+      "input_types": [],
+      "output_types": []
+    },
+    {
+      "id": "pipeline-py5okejzd",
+      "name": "Post-Processor",
+      "type": "pre_processor_pipeline",
+      "nodes": [
+        {
+          "id": "t_1775671189372_wdsey",
+          "tool": "core.postprocess.formatter"
+        }
+      ],
+      "edges": [],
+      "input_types": [
+        "*"
+      ],
+      "output_types": [
+        "report"
+      ]
     }
   ],
   "edges": [
     [
       "pipeline-6qybt6d53",
       "pipeline-huskgu43u"
+    ],
+    [
+      "pipeline-huskgu43u",
+      "pipeline-py5okejzd"
     ]
   ]
 }

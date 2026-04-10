@@ -3,7 +3,7 @@
   "name": "test2",
   "description": "",
   "created_at": 1775578577.658363,
-  "updated_at": 1775625768.1025186,
+  "updated_at": 1775705919.5988474,
   "raw_input_source": "test2.input.txt",
   "pipelines": [
     {
@@ -14,10 +14,10 @@
       "edges": [],
       "input_types": [],
       "output_types": [
-        "RAW_INPUT"
+        "raw_input"
       ],
-      "x": 226.0,
-      "y": 347.0
+      "x": 179.0,
+      "y": 385.0
     },
     {
       "id": "pipeline-6qybt6d53",
@@ -48,8 +48,46 @@
         }
       ],
       "edges": [],
-      "x": 573.5217592249073,
-      "y": 168.21278033062896
+      "x": 800.1722068761014,
+      "y": 154.80906023684065
+    },
+    {
+      "id": "input-xj3chbv2r",
+      "name": "Input Source",
+      "type": "input_source",
+      "nodes": [],
+      "edges": [],
+      "input_types": [],
+      "output_types": [
+        "raw_input"
+      ],
+      "x": 630.3154746703573,
+      "y": 588.4578296043636
+    },
+    {
+      "id": "pipeline-cb4wm0puy",
+      "name": "Standard Pipeline",
+      "type": "pipeline",
+      "nodes": [],
+      "edges": [],
+      "x": 1018.6484080202147,
+      "y": 570.3358795287398
+    },
+    {
+      "id": "pipeline-py5okejzd",
+      "name": "Post-Processor",
+      "type": "pre_processor_pipeline",
+      "nodes": [
+        {
+          "id": "t_1775671189372_wdsey",
+          "tool": "core.postprocess.formatter",
+          "x": -95.5,
+          "y": 29.241668701171875
+        }
+      ],
+      "edges": [],
+      "x": 1036.7479657756605,
+      "y": 355.28696294370235
     }
   ],
   "edges": [
@@ -60,6 +98,14 @@
     [
       "pipeline-6qybt6d53",
       "pipeline-huskgu43u"
+    ],
+    [
+      "pipeline-huskgu43u",
+      "pipeline-py5okejzd"
+    ],
+    [
+      "input-xj3chbv2r",
+      "pipeline-cb4wm0puy"
     ]
   ]
 }
