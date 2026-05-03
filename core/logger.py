@@ -25,7 +25,7 @@ class ExecutionLogger:
         if self.run_id: parts.append(self.run_id)
         if self.pipeline_id: parts.append(self.pipeline_id)
         if self.tool_id: parts.append(self.tool_id)
-        return "".join([f"[{p}]" for p in parts])
+        return "".join([f"[{part}]" for part in parts])
 
     def _record(self, level: str, message: str):
         if self.storage:

@@ -5,8 +5,9 @@ from typing import List, Dict, Any, Optional
 from core.config import Config
 from core.container import Container
 from core.engine import PipelineEngine
-from core.models import ToolSchema, WorkflowSchema, WorkflowFrontendSchema, DataPacket
+from core.models import ToolSchema, WorkflowSchema, WorkflowFrontendSchema, DataPacket, RunStatusSchema
 from core.storage import ResultStorage, WorkflowStorage
+from core.orchestrator.monitor import monitor
 import time
 import json
 import asyncio
@@ -19,13 +20,13 @@ router = APIRouter()
 def get_tools(config: Config = Depends(Provide[Container.config])):
     return [
         ToolSchema(
-            tool_id=t.tool_id,
-            description=t.description,
-            input_mode=t.input_mode,
-            input_types=t.input_types,
-            output_types=t.output_types,
+            tool_id=tool.tool_id,
+            description=tool.description,
+            input_mode=tool.input_mode,
+            input_types=tool.input_types,
+            output_types=tool.output_types,
         )
-        for t in config.get_all_tools()
+        for tool in config.get_all_tools()
     ]
 
 @router.get("/workflows", response_model=List[WorkflowFrontendSchema])
@@ -68,22 +69,22 @@ async def update_workflow(
     except Exception as e:
         raise HTTPException(status_code=400, detail=f"Invalid workflow data: {str(e)}")
 
-@router.get("/workflows/{wf_id}", response_model=WorkflowFrontendSchema)
+@router.get("/workflows/{workflow_id}", response_model=WorkflowFrontendSchema)
 @inject
-def get_workflow(wf_id: str, storage: WorkflowStorage = Depends(Provide[Container.workflow_storage])):
-    wf = storage.get_by_id(wf_id)
-    if not wf:
+def get_workflow(workflow_id: str, storage: WorkflowStorage = Depends(Provide[Container.workflow_storage])):
+    workflow = storage.get_by_id(workflow_id)
+    if not workflow:
         raise HTTPException(status_code=404, detail="Workflow not found")
-    return wf
+    return workflow
 
-@router.get("/workflows/{wf_id}/input")
+@router.get("/workflows/{workflow_id}/input")
 @inject
-def get_workflow_input(wf_id: str, storage: WorkflowStorage = Depends(Provide[Container.workflow_storage])):
-    input_path = storage._get_input_path(wf_id)
+def get_workflow_input(workflow_id: str, storage: WorkflowStorage = Depends(Provide[Container.workflow_storage])):
+    input_path = storage._get_input_path(workflow_id)
     if not os.path.exists(input_path):
         return {"content": ""}
-    with open(input_path, "r") as f:
-        return {"content": f.read()}
+    with open(input_path, "r") as file_handle:
+        return {"content": file_handle.read()}
 
 # Trigger Workflow execution
 @router.post("/workflows/{workflow_id}/execute")
@@ -101,14 +102,13 @@ async def execute_workflow_run(
 
     # Structural Validation: Ensure a valid flow path exists
     # Pre-Processor -> Standard Stage (Middle) -> Post-Processor
-    pipelines = workflow.pipelines
-    pre_processor_ids = {pipeline.id for pipeline in pipelines if pipeline.type == "pre_processor_pipeline"}
-    post_processor_ids = {pipeline.id for pipeline in pipelines if pipeline.type == "post_processor_pipeline"}
-    standard_stage_ids = {pipeline.id for pipeline in pipelines if pipeline.type == "pipeline"}
+    pre_processor_ids = workflow.get_pipeline_ids_by_type("pre_processor_pipeline")
+    post_processor_ids = workflow.get_pipeline_ids_by_type("post_processor_pipeline")
+    standard_stage_ids = workflow.get_pipeline_ids_by_type("pipeline")
 
     # Build Adjacency Lists (Directed Graph)
-    adjacency_list = {pipeline.id: [] for pipeline in pipelines}
-    reversed_adjacency_list = {pipeline.id: [] for pipeline in pipelines}
+    adjacency_list = {pipeline.id: [] for pipeline in workflow.pipelines}
+    reversed_adjacency_list = {pipeline.id: [] for pipeline in workflow.pipelines}
     for edge in workflow.edges:
         if len(edge) >= 2:
             source_id, target_id = edge[0], edge[1]
@@ -167,32 +167,12 @@ async def execute_workflow_run(
             detail=f"Invalid Workflow Structure: {'; '.join(validation_errors)}"
         )
 
-    # Prepare input data for execution
-    execution_data = []
-    if initial_data:
-        execution_data = [initial_data]
-    else:
-        # workflow.raw_input_source is validated to exist above
-        input_file_path = storage._get_input_path(workflow_id)
-        if os.path.exists(input_file_path):
-            with open(input_file_path, "r") as input_file:
-                input_content = input_file.read().strip()
-                if input_content:
-                    execution_data = [DataPacket(
-                        id=f"input_{int(time.time())}",
-                        types=["raw_input"],
-                        value={"raw_input": input_content},
-                        timestamp=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
-                    )]
-    
-    if not execution_data:
-        raise HTTPException(
-            status_code=400, 
-            detail="Input file is empty. Please provide content before execution."
-        )
+    # Prepare input data for execution (Orchestrator handles automatic sourcing from file if empty)
+    execution_data = [initial_data] if initial_data else []
 
     # Initialize Engine and generate Run ID
     run_id = f"run_{int(time.time())}_{workflow_id}"
+    monitor.reset()
     engine = engine_factory(workflow=workflow)
 
     # Execute in background
@@ -204,70 +184,82 @@ async def execute_workflow_run(
         "workflow_id": workflow_id
     }
 
-@router.get("/workflows/{wf_id}/runs/{run_id}/results/{node_id}")
+@router.get("/workflows/{workflow_id}/runs")
+@inject
+def get_workflow_runs(workflow_id: str):
+    """Get history of all runs for a specific workflow."""
+    from core.storage import RESULTS_DIR
+    workflow_results_dir = os.path.join(RESULTS_DIR, workflow_id)
+    if not os.path.exists(workflow_results_dir):
+        return []
+    
+    runs = []
+    for run_id in os.listdir(workflow_results_dir):
+        run_dir = os.path.join(workflow_results_dir, run_id)
+        if not os.path.isdir(run_dir):
+            continue
+            
+        metadata_file = os.path.join(run_dir, "run_metadata.json")
+        if os.path.exists(metadata_file):
+            try:
+                with open(metadata_file, "r") as file_handle:
+                    metadata = json.load(file_handle)
+                    runs.append(metadata)
+            except Exception:
+                pass
+                
+    # Sort descending by start_time
+    runs.sort(key=lambda x: x.get("start_time", 0), reverse=True)
+    return runs
+
+@router.get("/workflows/{workflow_id}/runs/{run_id}/results/{node_id}")
 @inject
 def get_node_results(
-    wf_id: str,
+    workflow_id: str,
     run_id: str,
     node_id: str,
     result_storage_factory=Depends(Provide[Container.result_storage_factory.provider]),
 ):
-    res_storage: ResultStorage = result_storage_factory(workflow_id=wf_id, run_id=run_id)
-    results = res_storage.get_results(node_id)
+    result_storage: ResultStorage = result_storage_factory(workflow_id=workflow_id, run_id=run_id)
+    results = result_storage.get_results(node_id)
     return {"node_id": node_id, "count": len(results), "data": results}
 
-@router.get("/workflows/{wf_id}/runs/{run_id}/logs")
+@router.get("/workflows/{workflow_id}/runs/{run_id}/logs")
 @inject
 def get_run_logs(
-    wf_id: str,
+    workflow_id: str,
     run_id: str,
     result_storage_factory=Depends(Provide[Container.result_storage_factory.provider]),
 ):
-    res_storage: ResultStorage = result_storage_factory(workflow_id=wf_id, run_id=run_id)
-    return res_storage.get_logs()
+    result_storage: ResultStorage = result_storage_factory(workflow_id=workflow_id, run_id=run_id)
+    return result_storage.get_logs()
 
-@router.get("/workflows/{wf_id}/runs/{run_id}/logs/stream")
+@router.get("/workflows/{workflow_id}/runs/{run_id}/logs/stream")
 @inject
 async def stream_run_logs(
-    wf_id: str,
+    workflow_id: str,
     run_id: str,
     result_storage_factory=Depends(Provide[Container.result_storage_factory.provider]),
 ):
-    res_storage: ResultStorage = result_storage_factory(workflow_id=wf_id, run_id=run_id)
+    result_storage: ResultStorage = result_storage_factory(workflow_id=workflow_id, run_id=run_id)
 
     async def _streamer():
-        async for log in res_storage.follow_logs():
+        async for log in result_storage.follow_logs():
             yield json.dumps(log) + "\n"
 
     return StreamingResponse(_streamer(), media_type="application/x-ndjson")
 
-@router.get("/workflows/{wf_id}/runs/{run_id}/status")
+@router.get("/workflows/{workflow_id}/runs/{run_id}/status", response_model=RunStatusSchema)
 @inject
 def get_run_status(
-    wf_id: str,
+    workflow_id: str,
     run_id: str,
     result_storage_factory=Depends(Provide[Container.result_storage_factory.provider]),
 ):
-    res_storage: ResultStorage = result_storage_factory(workflow_id=wf_id, run_id=run_id)
-    # Read status from metadata
-    base_path = res_storage.base_path
-    meta_file = os.path.join(base_path, "run_metadata.json")
-    if not os.path.exists(meta_file):
+    result_storage: ResultStorage = result_storage_factory(workflow_id=workflow_id, run_id=run_id)
+    
+    # Validate existence by checking metadata
+    if not result_storage.get_metadata():
         raise HTTPException(status_code=404, detail="Run metadata not found")
-        
-    with open(meta_file, "r") as f:
-        meta = json.load(f)
-        
-    # We could also scan node files to see which ones are present
-    nodes_path = res_storage.data_path
-    completed_nodes = []
-    if os.path.exists(nodes_path):
-        for f in os.listdir(nodes_path):
-            if f.endswith(".jsonl"):
-                completed_nodes.append(f.replace(".jsonl", ""))
 
-    return {
-        "run_id": run_id,
-        "status": meta.get("status", "unknown"),
-        "node_status": {node: "success" for node in completed_nodes}
-    }
+    return result_storage.get_status_summary(monitor_snapshot=monitor.get_snapshot())

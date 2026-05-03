@@ -1,8 +1,12 @@
+import csv
+import json
+import os
 from abc import ABC, abstractmethod
-from typing import List, Dict, Any, Optional
+from typing import Any, Dict, List, Optional
 
 from core.models import DataPacket
-from core.logger import logger
+from core.logger import ExecutionLogger
+from core.storage import FILES_DIR
 
 
 class BasePipelineTool(ABC):
@@ -22,8 +26,10 @@ class BasePipelineTool(ABC):
         
         # Runtime context (set by orchestrator)
         self._run_id: str = ""
+        self._workflow_id: str = ""
         self._input_packets: List[DataPacket] = []
         self._results: List[Dict[str, Any]] = []
+        self._logger: Optional[ExecutionLogger] = None
 
     @property
     def tool_id(self) -> str:
@@ -50,11 +56,13 @@ class BasePipelineTool(ABC):
         """List of output types this tool produces."""
         return self._output_types
 
-    def set_context(self, run_id: str, data: List[DataPacket]):
+    def set_context(self, run_id: str, data: List[DataPacket], logger: Optional[ExecutionLogger] = None, workflow_id: str = ""):
         """Sets the execution context (inputs) for the tool."""
         self._run_id = run_id
+        self._workflow_id = workflow_id
         self._input_packets = data
         self._results = []
+        self._logger = logger
 
     def get_inputs(self, type: Optional[str] = None) -> List[Any]:
         """
@@ -62,9 +70,9 @@ class BasePipelineTool(ABC):
         If 'type' is provided, returns values matching that key.
         """
         values = []
-        for p in self._input_packets:
+        for packet in self._input_packets:
             # Handle both single and chunked values
-            items = p.value if p.is_chunked and isinstance(p.value, list) else [p.value]
+            items = packet.value if packet.is_chunked and isinstance(packet.value, list) else [packet.value]
             for item in items:
                 if not isinstance(item, dict):
                     continue
@@ -75,6 +83,57 @@ class BasePipelineTool(ABC):
                     values.append(item)
         return values
 
+    def get_raw_input(self) -> str:
+        """
+        Extracts the 'raw_input' content as a single unified string.
+        Guarantees a string return type, regardless of how the input is chunked or formatted.
+        """
+        raw_values = self.get_inputs(type="raw_input")
+        
+        # Flatten and convert all parts to string
+        string_parts = []
+        for value in raw_values:
+            if isinstance(value, list):
+                string_parts.extend([str(item) for item in value])
+            else:
+                string_parts.append(str(value))
+                
+        return "\n".join(string_parts)
+
+    def save_to_file(self, filename: str, content: Any, file_type: str = "txt") -> str:
+        """
+        Saves content to results/files/{workflow_id}/{filename}.{file_type}.
+        Returns the absolute file path.
+
+        Supported file types:
+          - 'json': Serializes content using json.dumps.
+          - 'csv':  Expects List[Dict] and writes a CSV with headers.
+          - 'txt', 'md': Writes content as a plain string.
+        """
+        output_directory = os.path.join(FILES_DIR, self._workflow_id or "unknown")
+        os.makedirs(output_directory, exist_ok=True)
+
+        file_path = os.path.join(output_directory, f"{filename}.{file_type}")
+
+        if file_type == "json":
+            with open(file_path, "w") as file_handle:
+                json.dump(content, file_handle, indent=2)
+
+        elif file_type == "csv":
+            if not isinstance(content, list) or not content:
+                raise ValueError("CSV content must be a non-empty List[Dict].")
+            with open(file_path, "w", newline="") as file_handle:
+                writer = csv.DictWriter(file_handle, fieldnames=content[0].keys())
+                writer.writeheader()
+                writer.writerows(content)
+
+        else:  # txt, md, or any plain text format
+            with open(file_path, "w") as file_handle:
+                file_handle.write(str(content))
+
+        self.log(f"Saved file: {file_path}")
+        return file_path
+
     def add_result(self, data: Dict[str, Any]):
         """
         Submits a raw result to the output list.
@@ -82,17 +141,20 @@ class BasePipelineTool(ABC):
         """
         self._results.append(data)
 
-    def log(self, message: str):
-        """Standard centralized logging for tool progress."""
-        logger.tool(self._run_id, message)
+    def log(self, message: Any):
+        """Standard centralized logging for tool progress. Automatically converts non-string types."""
+        if self._logger:
+            self._logger.tool(str(message))
+        else:
+            print(f"  [TOOL] {message}")
 
     def log_error(self, message: str):
         """Standard centralized logging for tool errors."""
-        logger.error(f"[{self._tool_id}] {message}")
+        self._logger.error(f"[{self._tool_id}] {message}")
 
     def log_warning(self, message: str):
         """Standard centralized logging for tool warnings."""
-        logger.warning(f"[{self._tool_id}] {message}")
+        self._logger.warning(f"[{self._tool_id}] {message}")
 
     def get_results(self) -> List[Dict[str, Any]]:
         """Used by the Orchestrator to retrieve results for stamping."""

@@ -17,14 +17,14 @@ class PipelineEngine:
         return await self.orchestrator.execute_workflow(run_id, initial_packets)
 
     async def execute_run(self, pipeline_id: str, run_id: str, initial_packets: List[DataPacket], 
-                          res_storage: Optional[ResultStorage] = None, parent_node_id: str = "", 
+                          result_storage: Optional[ResultStorage] = None, parent_node_id: str = "", 
                           is_final_branch: bool = False, flush_on_complete: bool = True, 
-                          phase_num: int = 1) -> List[DataPacket]:
+                          phase_number: int = 1) -> List[DataPacket]:
         """Maps to the new execute_pipeline method."""
         return await self.orchestrator.execute_pipeline(
             pipeline_id, run_id, initial_packets, 
-            storage=res_storage, 
+            storage=result_storage, 
             is_final=is_final_branch, 
-            phase_num=phase_num, 
+            phase_number=phase_number, 
             flush=flush_on_complete
         )

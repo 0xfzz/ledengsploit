@@ -11,13 +11,16 @@ class JSONFormatter(BasePipelineTool):
         )
 
     def run(self):
-        # input_mode="merge_inputs" means get_inputs() returns the entire list of findings
         all_data = self.get_inputs()
-        
+        self.log(f"Formatting {len(all_data)} findings...")
+
+        # Export raw findings as a JSON artifact
+        self.save_to_file("findings", all_data, file_type="json")
+
         # Key-Matches-Type: "report"
         self.add_result({
             "report": {
-                "total_findings": len(all_data), 
+                "total_findings": len(all_data),
                 "status": "completed"
             }
         })

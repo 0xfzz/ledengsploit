@@ -5,14 +5,14 @@ class ReactiveState:
     """Manages the reactive execution state and dependency tracking."""
     
     def __init__(self, entities: List[Any], edges: List[List[str]]):
-        self.entities_map = {e.id: e for e in entities}
-        self.in_degree = {e.id: 0 for e in entities}
-        for _, dst in edges:
-            if dst in self.in_degree:
-                self.in_degree[dst] += 1
+        self.entities_map = {entity.id: entity for entity in entities}
+        self.in_degree = {entity.id: 0 for entity in entities}
+        for _, destination in edges:
+            if destination in self.in_degree:
+                self.in_degree[destination] += 1
         
-        self.pending_inputs = {e.id: [] for e in entities}
-        self.received_counts = {e.id: 0 for e in entities}
+        self.pending_inputs = {entity.id: [] for entity in entities}
+        self.received_counts = {entity.id: 0 for entity in entities}
 
     def is_ready(self, entity_id: str, results: List[DataPacket], force_join: bool = False) -> bool:
         self.pending_inputs[entity_id].extend(results)

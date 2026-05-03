@@ -30,3 +30,7 @@ class WorkflowSchema(BaseModel):
     raw_input_source: Optional[str] = None
     pipelines: List[PipelineSchema] = Field(default_factory=list)
     edges: List[list] = Field(default_factory=list)  # List of [source_pipeline_id, target_pipeline_id]
+
+    def get_pipeline_ids_by_type(self, pipeline_type: str) -> set:
+        """Returns a set of pipeline IDs matching the specified type."""
+        return {pipeline.id for pipeline in self.pipelines if pipeline.type == pipeline_type}

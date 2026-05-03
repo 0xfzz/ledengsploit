@@ -1,4 +1,4 @@
-from typing import List
+from typing import List, Dict, Any
 from pydantic import BaseModel, Field
 from .schema import WorkflowSchema, PipelineSchema, PipelineNodeSchema
 
@@ -19,3 +19,9 @@ class PipelineFrontendSchema(PipelineSchema):
 
 class WorkflowFrontendSchema(WorkflowSchema):
     pipelines: List[PipelineFrontendSchema] = Field(default_factory=list)
+
+class RunStatusSchema(BaseModel):
+    run_id: str
+    status: str
+    node_status: Dict[str, str]
+    orchestration_stats: Dict[str, Any]

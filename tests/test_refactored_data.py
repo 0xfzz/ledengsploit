@@ -1,71 +1,83 @@
-import uuid
+import asyncio
 from core.models.packet import DataPacket
 from core.tool import BasePipelineTool
 from core.orchestrator.runner import NodeTaskRunner
 from core.config import Config
 from core.storage import ResultStorage
 from core.models.schema import PipelineNodeSchema
-from typing import List, Dict, Any
-import asyncio
 
-# Mock some storage
+# --- Mock Storage Implementation ---
+
 class MockStorage(ResultStorage):
     def __init__(self):
         self.results = {}
-    def append_results(self, sid, res):
-        self.results[sid] = res
-    def write_metadata(self, m): pass
-    def update_metadata(self, **k): pass
+        self.log_file = "mock_log.txt" # Not actually used but needs to exist
+        
+    def append_results(self, storage_id: str, results: list):
+        self.results[storage_id] = results
+        
+    def append_log(self, entry: dict):
+        pass # Silence logs during test
+        
+    def write_metadata(self, metadata): pass
+    def update_metadata(self, **kwargs): pass
     def flush(self): pass
 
-# 1. Test Strict Validation
-def test_strict_validation():
-    print("Testing Strict Validation...")
-    
-    # Valid packet
-    try:
-        p = DataPacket(types=["domain"], value={"domain": "test.com"})
-        print(" [OK] Valid packet accepted")
-    except ValueError as e:
-        print(f" [FAIL] Valid packet rejected: {e}")
+# --- Test Tools ---
 
-    # Invalid packet (key 'ip' not in types)
-    try:
-        p = DataPacket(types=["domain"], value={"ip": "1.2.3.4"})
-        print(" [FAIL] Invalid packet accepted (missing validation)")
-    except ValueError as e:
-        print(f" [OK] Invalid packet caught: {e}")
+class TestTool(BasePipelineTool):
+    def __init__(self):
+        super().__init__("test", "test", output_types=["subdomain"])
+        
+    def run(self):
+        domains = self.get_inputs(type="domain")
+        for domain in domains:
+            self.add_result({"subdomain": f"sub.{domain}"})
 
-# 2. Test Orchestrator Stamping
-async def test_stamping():
+# --- Test Cases ---
+
+def test_strict_validation_success():
+    """Verify that a valid packet is accepted."""
+    print("Testing Strict Validation Success...")
+    packet = DataPacket(types=[]).add_data("domain", "test.com")
+    assert "domain" in packet.types
+    print(" [OK] Valid packet accepted")
+
+def test_strict_validation_failure():
+    """Verify that a key mismatch triggers a ValueError."""
+    print("Testing Strict Validation Failure...")
+    try:
+        DataPacket(types=["domain"], value={"ip": "1.2.3.4"})
+        print(" [FAIL] Invalid packet accepted")
+        assert False, "Should have raised ValueError"
+    except ValueError:
+        print(" [OK] Invalid packet caught")
+
+async def test_orchestrator_stamping():
+    """Verify that results are correctly stamped with parent lineage."""
     print("\nTesting Orchestrator Stamping...")
     
-    class TestTool(BasePipelineTool):
-        def __init__(self):
-            super().__init__("test", "test", output_types=["subdomain"])
-        def run(self):
-            # No ID passing necessary!
-            domains = self.get_inputs(type="domain")
-            for d in domains:
-                self.add_result({"subdomain": f"sub.{d}"})
-
     config = Config(tools=[TestTool()])
     storage = MockStorage()
     
     # Input packet with a specific ID
     parent_id = "parent-uuid-001"
-    input_p = DataPacket(id=parent_id, types=["domain"], value={"domain": "target.com"})
+    input_packet = DataPacket(id=parent_id, types=[]).add_data("domain", "target.com")
     
-    node = PipelineNodeSchema(id="n1", tool="test", position={"x":0,"y":0})
+    node = PipelineNodeSchema(id="node_1", tool="test", position={"x": 0, "y": 0})
     
-    # Run node
-    results = await NodeTaskRunner.run_node(node, "run-1", [input_p], "sid-1", storage, config)
+    # Run node via Task Runner
+    results = await NodeTaskRunner.run_node(
+        node, "run_1", [input_packet], "storage_1", storage, config, pipeline_id="pipe_1"
+    )
     
-    if len(results) == 1 and results[0].parent_id == parent_id:
-        print(f" [OK] Result stamped with parent_id: {results[0].parent_id}")
-    else:
-        print(f" [FAIL] Stamping failed. Results: {results}")
+    assert len(results) == 1
+    assert results[0].parent_id == parent_id
+    print(f" [OK] Result stamped with parent_id: {results[0].parent_id}")
+
+# --- Entry Point ---
 
 if __name__ == "__main__":
-    test_strict_validation()
-    asyncio.run(test_stamping())
+    test_strict_validation_success()
+    test_strict_validation_failure()
+    asyncio.run(test_orchestrator_stamping())

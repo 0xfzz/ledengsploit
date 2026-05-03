@@ -1,0 +1,10 @@
+# Input data — contains sensitive pentest targets (IPs, domains, etc.)
+inputs/*
+!inputs/.gitkeep
+
+# Generated workflow configs — specific to each user's local setup
+workflows/backend/*
+!workflows/backend/.gitkeep
+
+workflows/frontend/*
+!workflows/frontend/.gitkeep

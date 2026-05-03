@@ -13,7 +13,7 @@ class Subfinder(BasePipelineTool):
     def run(self):
         domains = self.get_inputs(type="domain")
         for domain in domains:
-            logger.tool(self._run_id, f"Subfinder scanning: {domain}")
+            self.log(f"Subfinder scanning: {domain}")
             # Mock results
-            for sub in ["api", "www", "dev"]:
-                self.add_result({"subdomain": f"{sub}.{domain}"})
+            for subdomain_prefix in ["api", "www", "dev"]:
+                self.add_result({"subdomain": f"{subdomain_prefix}.{domain}"})

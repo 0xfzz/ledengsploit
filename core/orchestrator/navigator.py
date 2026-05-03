@@ -7,28 +7,28 @@ class GraphNavigator:
     @staticmethod
     def find_entry_points(items: List[Any], edges: List[List[str]]) -> List[str]:
         all_ids = {item.id for item in items}
-        dst_ids = {dst for src, dst in edges}
-        return list(all_ids - dst_ids)
+        destination_ids = {destination for source, destination in edges}
+        return list(all_ids - destination_ids)
 
     @staticmethod
     def find_terminal_points(items: List[Any], edges: List[List[str]]) -> List[str]:
         all_ids = {item.id for item in items}
-        src_ids = {src for src, dst in edges}
-        return list(all_ids - src_ids)
+        source_ids = {source for source, destination in edges}
+        return list(all_ids - source_ids)
 
     @staticmethod
     def compute_phase_map(items: List[Any], edges: List[List[str]]) -> Dict[str, int]:
         all_ids = {item.id for item in items}
-        in_degree = {id: 0 for id in all_ids}
-        adjacency = {id: [] for id in all_ids}
+        in_degree = {node_id: 0 for node_id in all_ids}
+        adjacency = {node_id: [] for node_id in all_ids}
 
-        for src, dst in edges:
-            if src in all_ids and dst in all_ids:
-                adjacency[src].append(dst)
-                in_degree[dst] += 1
+        for source, destination in edges:
+            if source in all_ids and destination in all_ids:
+                adjacency[source].append(destination)
+                in_degree[destination] += 1
 
-        queue = deque([id for id, deg in in_degree.items() if deg == 0])
-        phase_map = {id: 1 for id in queue}
+        queue = deque([node_id for node_id, degree in in_degree.items() if degree == 0])
+        phase_map = {node_id: 1 for node_id in queue}
 
         while queue:
             current = queue.popleft()

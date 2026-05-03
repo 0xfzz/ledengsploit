@@ -1,1 +1,28 @@
-__pycache__
+# --- Python ---
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.Python
+*.egg-info/
+dist/
+build/
+
+# --- Virtual Environments ---
+pentest_env/
+.venv/
+venv/
+env/
+
+# --- Results & Artifacts (runtime output, never committed) ---
+results/
+
+# --- IDE & OS ---
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# --- Environment Variables ---
+.env
+.env.*
